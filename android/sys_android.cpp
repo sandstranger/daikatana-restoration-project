@@ -108,6 +108,21 @@ void Sys_Warning(char *msg, ...)
     __android_log_print(ANDROID_LOG_WARN, DK_LOG_TAG, "%s", text);
 }
 
+/* The way out of the process once the engine has shut down (configs written, files closed). On Android the game
+ * shares its process with the launcher's UI: exit() runs every library's static destructors (__cxa_finalize) while
+ * the UI's own threads still draw (hwui) - they then lock a destroyed mutex of the system's graphics libraries
+ * (FORTIFY abort in hwuiTask) or reach a freed object (SIGSEGV in SDLActivity): a crash at every quit. _exit ends
+ * the process without them, stdio flushed first. The host build keeps exit(): its sanitizers report from there. */
+[[noreturn]] static void Sys_ExitProcess(int code)
+{
+#ifdef __ANDROID__
+    fflush(NULL);
+    _exit(code);
+#else
+    exit(code);
+#endif
+}
+
 void Sys_Error(char *error, ...)
 {
     va_list argptr;
@@ -129,7 +144,7 @@ void Sys_Error(char *error, ...)
     Qcommon_Shutdown();
 
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Daikatana", text, NULL);
-    exit(1);
+    Sys_ExitProcess(1);
 }
 
 extern cvar_t *no_shutdown;
@@ -138,7 +153,7 @@ void Sys_Quit(void)
 {
     CL_Shutdown();
     Qcommon_Shutdown();
-    exit(0);
+    Sys_ExitProcess(0);
 }
 
 void WinError(void)

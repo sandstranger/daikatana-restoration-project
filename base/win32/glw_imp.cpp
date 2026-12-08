@@ -419,7 +419,7 @@ void RImp_Shutdown(void)
        applied, the brightness: the textures are made again with the new gamma) reloads this library and started a
        new window and context. There is one window, the activity's surface, and gl4es / NG-GL4ES keep their state for
        the context they started with: the new one drew nothing, a black screen after "Apply". SDL keeps both current
-       across the reload (RImp_AndroidKeptWindow); the process ends with exit(), which does not need them gone. */
+       across the reload (RImp_AndroidKeptWindow); the process ends with Sys_ExitProcess (_exit), which does not need them gone. */
     if (glw_state.window != NULL && glw_state.context != NULL)
     {
         if (ri.Vid_SetSDLWindow != NULL)
