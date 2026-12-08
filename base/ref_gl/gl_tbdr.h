@@ -35,9 +35,6 @@
 #ifndef GL_STENCIL_ATTACHMENT
 #define GL_STENCIL_ATTACHMENT           0x8D20
 #endif
-#ifndef GL_DEPTH_COMPONENT16
-#define GL_DEPTH_COMPONENT16            0x81A5
-#endif
 #ifndef GL_DEPTH_COMPONENT24
 #define GL_DEPTH_COMPONENT24            0x81A6
 #endif

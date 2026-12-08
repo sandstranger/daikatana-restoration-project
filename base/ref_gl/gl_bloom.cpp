@@ -397,23 +397,12 @@ static qboolean BloomCreateTargets(int width, int height)
 
     if (bloomSceneTexture && bloomEffectTexture && bloomPingTexture)
     {
-        // 24 bit depth like the window's; 16 where GLES 2 has no GL_OES_depth24 (gl4es passes the format through)
-        static const GLenum depthFormats[] = { GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT16 };
-        int i;
-
-        for (i = 0; i < (int)(sizeof(depthFormats) / sizeof(depthFormats[0])) && !bloomSceneFramebuffer; i++)
-        {
-            if (bloomSceneDepth)
-                r_fbo.DeleteRenderbuffers(1, &bloomSceneDepth);
-            bloomSceneDepth = 0;
-            r_fbo.GenRenderbuffers(1, &bloomSceneDepth);
-            r_fbo.BindRenderbuffer(GL_RENDERBUFFER, bloomSceneDepth);
-            r_fbo.RenderbufferStorage(GL_RENDERBUFFER, depthFormats[i], bloomWidth, bloomHeight);
-            r_fbo.BindRenderbuffer(GL_RENDERBUFFER, 0);
-            while (qglGetError() != GL_NO_ERROR)
-                ;
-            bloomSceneFramebuffer = BloomCreateFramebuffer(bloomSceneTexture, bloomSceneDepth);
-        }
+        // 24 bit depth, as the window's
+        r_fbo.GenRenderbuffers(1, &bloomSceneDepth);
+        r_fbo.BindRenderbuffer(GL_RENDERBUFFER, bloomSceneDepth);
+        r_fbo.RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, bloomWidth, bloomHeight);
+        r_fbo.BindRenderbuffer(GL_RENDERBUFFER, 0);
+        bloomSceneFramebuffer = BloomCreateFramebuffer(bloomSceneTexture, bloomSceneDepth);
         bloomEffectFramebuffer = BloomCreateFramebuffer(bloomEffectTexture, 0);
         bloomPingFramebuffer = BloomCreateFramebuffer(bloomPingTexture, 0);
     }

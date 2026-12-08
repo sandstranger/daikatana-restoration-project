@@ -478,6 +478,25 @@ static int IN_GamepadDeviceCount(void)
     return joy_gamepad_count + joy_raw_count;
 }
 
+/* Whether gamepads are opened and read. On Android always: the launcher's on-screen sticks are a virtual gamepad
+ * (attached when a stick is first touched) and a pad connected to the phone is meant to work at once; in_joystick
+ * comes from daikatana.cfg, read before the input starts, where a PC install has it at 0 (the PC default), and the
+ * joystick menu sets it too: either turned the on-screen sticks off. Elsewhere in_joystick. */
+static bool IN_GamepadsEnabled(void)
+{
+#ifdef __ANDROID__
+    return true;
+#else
+    return in_joystick != NULL && in_joystick->value != 0.0f;
+#endif
+}
+
+// what the open devices were last made to match (IN_SyncGamepads); -1: nothing yet
+static int joy_sync_enabled = -1;
+#ifdef __ANDROID__
+static int joy_sync_onscreen = -1;
+#endif
+
 static void IN_ResetGamepadState(void)
 {
     int i;
@@ -695,7 +714,8 @@ static void IN_UpdateGamepadAxes(void)
     joy_raw_values[JOY_AXIS_V] = 32768;
 }
 
-static void IN_HandleGamepadRemoved(SDL_JoystickID instance_id)
+// one open device closed (unplugged, or no longer allowed)
+static void IN_CloseGamepadDevice(SDL_JoystickID instance_id)
 {
     int i;
 
@@ -722,6 +742,69 @@ static void IN_HandleGamepadRemoved(SDL_JoystickID instance_id)
         IN_CloseGamepad();
     else
         IN_ReleaseGamepadKeys();
+}
+
+/* A device unplugged (or the on-screen sticks' virtual pad detached): closed, and the devices attached all along
+ * that were not open (no room for them, or added while the limit was reached) are taken: nothing raises an ADDED
+ * event for a device that was already there. */
+static void IN_HandleGamepadRemoved(SDL_JoystickID instance_id)
+{
+    if (!IN_GamepadDeviceOpen(instance_id))
+        return;
+    IN_CloseGamepadDevice(instance_id);
+    if (IN_GamepadsEnabled())
+        IN_OpenFirstGamepad();
+}
+
+#ifdef __ANDROID__
+// the open devices the on-screen controls' state no longer allows: the real pads once the on-screen controls are on
+static void IN_CloseDisallowedGamepads(void)
+{
+    int i;
+
+    for (i = joy_gamepad_count - 1; i >= 0; i--)
+    {
+        const SDL_JoystickID id = SDL_GetGamepadID(joy_gamepads[i]);
+        if (!IN_GamepadAllowed(id))
+            IN_CloseGamepadDevice(id);
+    }
+    for (i = joy_raw_count - 1; i >= 0; i--)
+    {
+        const SDL_JoystickID id = SDL_GetJoystickID(joy_raw[i]);
+        if (!IN_GamepadAllowed(id))
+            IN_CloseGamepadDevice(id);
+    }
+}
+#endif
+
+/* The open devices made to match what is allowed when that changes: gamepads turned on or off (in_joystick on the
+ * desktop), the on-screen controls shown or hidden (Android; the launcher says it before the game starts, this
+ * holds whatever the order). Connections and disconnections themselves come as SDL events (IN_PumpEventsInternal):
+ * nothing is polled. */
+static void IN_SyncGamepads(void)
+{
+    const int enabled = IN_GamepadsEnabled() ? 1 : 0;
+#ifdef __ANDROID__
+    const int onscreen = DK_Android_OnScreenControlsEnabled() ? 1 : 0;
+
+    if (enabled == joy_sync_enabled && onscreen == joy_sync_onscreen)
+        return;
+    joy_sync_onscreen = onscreen;
+#else
+    if (enabled == joy_sync_enabled)
+        return;
+#endif
+    joy_sync_enabled = enabled;
+
+    if (!enabled)
+    {
+        IN_CloseGamepad();
+        return;
+    }
+#ifdef __ANDROID__
+    IN_CloseDisallowedGamepads();
+#endif
+    IN_OpenFirstGamepad();
 }
 
 static void IN_PumpEventsInternal(void)
@@ -822,14 +905,16 @@ static void IN_PumpEventsInternal(void)
             break;
 #endif
 
+        /* Hotplug: a pad connected, or the on-screen sticks' virtual pad attached when a stick is first touched.
+           With the on-screen controls on only a virtual pad is taken (IN_OpenGamepadByID). */
         case SDL_EVENT_GAMEPAD_ADDED:
-            if (in_joystick != NULL && in_joystick->value)
+            if (IN_GamepadsEnabled())
                 IN_OpenGamepadByID(event.gdevice.which);
             break;
 
         case SDL_EVENT_JOYSTICK_ADDED:
             // a device with a mapping also raises SDL_EVENT_GAMEPAD_ADDED: taken here only without one
-            if (in_joystick != NULL && in_joystick->value && !SDL_IsGamepad(event.jdevice.which))
+            if (IN_GamepadsEnabled() && !SDL_IsGamepad(event.jdevice.which))
                 IN_OpenGamepadByID(event.jdevice.which);
             break;
 
@@ -1101,12 +1186,17 @@ void IN_StartupJoystick(void)
 
     joy_avail = false;
 
+    // what the startup matched: IN_SyncGamepads acts from the next change on
+    joy_sync_enabled = IN_GamepadsEnabled() ? 1 : 0;
+#ifdef __ANDROID__
+    joy_sync_onscreen = DK_Android_OnScreenControlsEnabled() ? 1 : 0;
+#endif
+
     cv = Cvar_Get("in_initjoy", "1", CVAR_NOSET);
-    if (!cv->value)
+    if (!cv->value || !joy_sync_enabled)
         return;
 
-    if (!IN_OpenFirstGamepad())
-        return;
+    IN_OpenFirstGamepad();
 }
 
 static float IN_GamepadAxis(SDL_GamepadAxis axis)
@@ -1162,10 +1252,9 @@ void IN_Commands(void)
 #endif
     }
 
-    if (in_joystick->value && IN_GamepadDeviceCount() == 0)
-        IN_OpenFirstGamepad();
+    IN_SyncGamepads();
 
-    if (!joy_avail || IN_GamepadDeviceCount() == 0 || !in_joystick->value)
+    if (!joy_avail || IN_GamepadDeviceCount() == 0 || !IN_GamepadsEnabled())
         return;
 
     const bool menu = IN_GamepadDrivesMenu();
@@ -1255,7 +1344,7 @@ static void IN_JoyMove(usercmd_t *cmd)
         joy_advancedinit = true;
     }
 
-    if (!joy_avail || IN_GamepadDeviceCount() == 0 || !in_joystick->value)
+    if (!joy_avail || IN_GamepadDeviceCount() == 0 || !IN_GamepadsEnabled())
         return;
 
     // the cinematic/menu states read the gamepad as keys (IN_Commands)
@@ -1438,6 +1527,10 @@ void IN_Init(void)
 void IN_Shutdown(void)
 {
     IN_CloseGamepad();
+    joy_sync_enabled = -1;
+#ifdef __ANDROID__
+    joy_sync_onscreen = -1;
+#endif
     IN_DeactivateMouse();
 
     g_sdl_window = NULL;
