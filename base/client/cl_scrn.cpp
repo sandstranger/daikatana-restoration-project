@@ -1893,6 +1893,12 @@ SCR_UpdateScreen
 */
 void Con_DrawConsolePic(int x, int y, int w, int h, qboolean bLoading);
 void Con_DrawVersion(int x, int y);
+
+/* The savegame picture asked for when the menu opens (DKM_Enter): the renderer reads it right after the world view,
+   so the menu's first frame draws the world once more under the menu. It was read from the window when asked,
+   between two frames, where the back buffer holds nothing defined (and the read stalled the GPU). */
+qboolean scr_savegameShotFrame = false;
+
 void SCR_UpdateScreen(void)
 {
 	int numframes;
@@ -2062,6 +2068,11 @@ void SCR_UpdateScreen(void)
 			else
 			{
 				SCR_CalcVrect();  // SCG[6/1/99]: Added so menu draws correctly whne in letterbox model...
+				if (scr_savegameShotFrame)
+				{
+					scr_savegameShotFrame = false;
+					V_RenderView(separation[i]);  // the savegame picture is read after the world view
+				}
 				M_Draw();         //we are in the main full-screen menu, dont draw anything but the menu.
 			}
 

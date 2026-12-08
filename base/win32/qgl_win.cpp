@@ -3793,6 +3793,9 @@ void GLimp_EnableLogging( qboolean enable )
 		qglVertexPointer             = 	dllVertexPointer             ;
 		qglViewport                  = 	dllViewport                  ;
 	}
+
+	// the table was switched: the draw hooks of the render passes go back on top of it (gl_tbdr.cpp)
+	R_TBDR_InstallDrawHooks();
 }
 void GLimp_LogNewFrame( void )
 {

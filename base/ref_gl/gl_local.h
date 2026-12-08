@@ -470,7 +470,14 @@ void	R_TextureFilterBeginEnvmap( const image_t *image, const image_t *envmap, fl
 void	R_TextureFilterBeginSingle( int texnum, float width, float height );
 void	R_TextureFilterEnd( void );
 void	GL_TextureModeUI( const image_t *image );
-void	R_BloomFrame( void );
+// the world view is drawn into the bloom's scene framebuffer when this returns true (gl_bloom.cpp)
+qboolean R_BloomBeginScene( refdef_t *fd );
+// the scene and its bloom over the view's rectangle of the window
+void	R_BloomEndScene( void );
+// gl_rmisc.cpp: the savegame picture, read from the bound framebuffer right after the world view
+void	R_TakePendingSavegameShot( void );
+// gl_rmisc.cpp: the "screenshot" command's picture, read at the end of the frame
+void	GL_TakePendingScreenShot( void );
 void	R_SwapBuffers( int );
 void	R_SetPalette ( const unsigned char *palette);
 void	R_SetPaletteDir (const char *name);
@@ -850,3 +857,6 @@ unsigned int GL_GetState();
 void GL_SetFunc( unsigned int nStateFlags, GLenum nUser, float fUser );
 void GL_SetCullFace( GLenum face );
 void GL_BindTexture( int nTMU, int nTexNum, GLenum nMode );
+
+// render passes for tile based GPUs
+#include "gl_tbdr.h"

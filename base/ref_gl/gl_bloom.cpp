@@ -269,6 +269,19 @@ static GLuintBloom BloomCreateProgram(const char *fragmentSource)
     return 0;
 }
 
+/*
+** The bloom draws on tile based GPUs without reading the window back: the world view is drawn into a framebuffer
+** of its own (the scene: color texture + depth renderbuffer, cleared whole when bound, its depth invalidated
+** when the view is done), the bright pass and the two blur passes go to two half size framebuffers, each cleared
+** when bound, and the window gets the scene and the bloom over the view's rectangle as its first draws (its clear
+** comes with them, gl_tbdr.cpp). The old code copied the window to textures four times a frame
+** (glCopyTexSubImage2D): each copy ended the render pass, stored the whole window and loaded it back.
+*/
+static GLuint bloomSceneFramebuffer;
+static GLuint bloomSceneDepth;
+static GLuint bloomEffectFramebuffer;
+static GLuint bloomPingFramebuffer;
+
 static void BloomDeleteTexture(GLuintBloom *texture)
 {
     if (*texture)
@@ -278,8 +291,30 @@ static void BloomDeleteTexture(GLuintBloom *texture)
     }
 }
 
+static void BloomDeleteFramebuffer(GLuint *framebuffer)
+{
+    if (*framebuffer)
+    {
+        if (R_TBDR_BoundFramebuffer() == *framebuffer)
+            R_TBDR_BindFramebuffer(0);
+        r_fbo.DeleteFramebuffers(1, framebuffer);
+        *framebuffer = 0;
+    }
+}
+
 static void BloomDestroyTargets(void)
 {
+    if (R_TBDR_HasFramebufferObjects())
+    {
+        BloomDeleteFramebuffer(&bloomSceneFramebuffer);
+        BloomDeleteFramebuffer(&bloomEffectFramebuffer);
+        BloomDeleteFramebuffer(&bloomPingFramebuffer);
+        if (bloomSceneDepth)
+        {
+            r_fbo.DeleteRenderbuffers(1, &bloomSceneDepth);
+            bloomSceneDepth = 0;
+        }
+    }
     BloomDeleteTexture(&bloomSceneTexture);
     BloomDeleteTexture(&bloomEffectTexture);
     BloomDeleteTexture(&bloomPingTexture);
@@ -305,6 +340,28 @@ static GLuintBloom BloomCreateTexture(int width, int height)
     return texture;
 }
 
+// a framebuffer drawing into texture (and depth when given); 0 when the driver does not take it
+static GLuint BloomCreateFramebuffer(GLuintBloom texture, GLuint depth)
+{
+    GLuint framebuffer = 0;
+    GLenum status;
+
+    r_fbo.GenFramebuffers(1, &framebuffer);
+    R_TBDR_BindFramebuffer(framebuffer);
+    r_fbo.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    if (depth)
+        r_fbo.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+    status = r_fbo.CheckFramebufferStatus(GL_FRAMEBUFFER);
+    R_TBDR_BindFramebuffer(0);
+    if (status != GL_FRAMEBUFFER_COMPLETE)
+    {
+        ri.Con_Printf(PRINT_ALL, "Bloom framebuffer incomplete (0x%x)\n", (unsigned)status);
+        r_fbo.DeleteFramebuffers(1, &framebuffer);
+        return 0;
+    }
+    return framebuffer;
+}
+
 static int BloomSampleDimension(int value, int limit)
 {
     int result;
@@ -323,6 +380,9 @@ static qboolean BloomCreateTargets(int width, int height)
 
     BloomDestroyTargets();
 
+    if (!R_TBDR_HasFramebufferObjects())
+        return false;
+
     /* Match the Yamagi/Quake bloom layout: work at half resolution. */
     scale = 0.5f;
 
@@ -335,16 +395,39 @@ static qboolean BloomCreateTargets(int width, int height)
     bloomEffectTexture = BloomCreateTexture(bloomSampleWidth, bloomSampleHeight);
     bloomPingTexture = BloomCreateTexture(bloomSampleWidth, bloomSampleHeight);
 
-    if (!bloomSceneTexture || !bloomEffectTexture || !bloomPingTexture)
+    if (bloomSceneTexture && bloomEffectTexture && bloomPingTexture)
     {
-        BloomDestroyTargets();
-        return false;
+        // 24 bit depth like the window's; 16 where GLES 2 has no GL_OES_depth24 (gl4es passes the format through)
+        static const GLenum depthFormats[] = { GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT16 };
+        int i;
+
+        for (i = 0; i < (int)(sizeof(depthFormats) / sizeof(depthFormats[0])) && !bloomSceneFramebuffer; i++)
+        {
+            if (bloomSceneDepth)
+                r_fbo.DeleteRenderbuffers(1, &bloomSceneDepth);
+            bloomSceneDepth = 0;
+            r_fbo.GenRenderbuffers(1, &bloomSceneDepth);
+            r_fbo.BindRenderbuffer(GL_RENDERBUFFER, bloomSceneDepth);
+            r_fbo.RenderbufferStorage(GL_RENDERBUFFER, depthFormats[i], bloomWidth, bloomHeight);
+            r_fbo.BindRenderbuffer(GL_RENDERBUFFER, 0);
+            while (qglGetError() != GL_NO_ERROR)
+                ;
+            bloomSceneFramebuffer = BloomCreateFramebuffer(bloomSceneTexture, bloomSceneDepth);
+        }
+        bloomEffectFramebuffer = BloomCreateFramebuffer(bloomEffectTexture, 0);
+        bloomPingFramebuffer = BloomCreateFramebuffer(bloomPingTexture, 0);
     }
 
     /* Target creation binds textures directly rather than through GL_Bind(). */
     gl_state.nTexnum[0] = -1;
     gl_state.nTexEnv[0] = -1;
     gl_state.nTMU = 0;
+
+    if (!bloomSceneFramebuffer || !bloomEffectFramebuffer || !bloomPingFramebuffer)
+    {
+        BloomDestroyTargets();
+        return false;
+    }
 
     return true;
 }
@@ -368,14 +451,20 @@ static void BloomRestoreOrtho(void)
     qglMatrixMode(GL_MODELVIEW);
 }
 
-static void BloomDrawQuad(void)
+// the whole viewport, showing the texture's [s0,s1] x [t0,t1]
+static void BloomDrawQuadRect(float s0, float t0, float s1, float t1)
 {
     qglBegin(GL_QUADS);
-    qglTexCoord2f(0.0f, 0.0f); qglVertex2f(-1.0f, -1.0f);
-    qglTexCoord2f(1.0f, 0.0f); qglVertex2f( 1.0f, -1.0f);
-    qglTexCoord2f(1.0f, 1.0f); qglVertex2f( 1.0f,  1.0f);
-    qglTexCoord2f(0.0f, 1.0f); qglVertex2f(-1.0f,  1.0f);
+    qglTexCoord2f(s0, t0); qglVertex2f(-1.0f, -1.0f);
+    qglTexCoord2f(s1, t0); qglVertex2f( 1.0f, -1.0f);
+    qglTexCoord2f(s1, t1); qglVertex2f( 1.0f,  1.0f);
+    qglTexCoord2f(s0, t1); qglVertex2f(-1.0f,  1.0f);
     qglEnd();
+}
+
+static void BloomDrawQuad(void)
+{
+    BloomDrawQuadRect(0.0f, 0.0f, 1.0f, 1.0f);
 }
 
 void R_BloomSetCvars(cvar_t *bloom, cvar_t *intensity, cvar_t *threshold, cvar_t *saturation)
@@ -394,6 +483,12 @@ void R_BloomSetDebugCvar(cvar_t *debug)
 void R_BloomInit(void)
 {
     bloomAvailable = false;
+
+    if (!R_TBDR_HasFramebufferObjects())
+    {
+        ri.Con_Printf(PRINT_ALL, "...GLSL bloom unavailable (no framebuffer objects)\n");
+        return;
+    }
 
     if (!BloomLoadProcs())
     {
@@ -424,14 +519,15 @@ void R_BloomInit(void)
         bloomSaturationUniform < 0 || bloomExtractTextureUniform < 0 ||
         bloomExtractDownsampleTexelUniform < 0 || bloomExtractThresholdUniform < 0 ||
         bloomBlurTextureUniform < 0 ||
-        bloomBlurDirUniform < 0 || !BloomCreateTargets(vid.width, vid.height))
+        bloomBlurDirUniform < 0)
     {
         R_BloomShutdown();
         return;
     }
 
+    // the targets are made the first time the bloom is on (R_BloomBeginScene): no memory for them while it is off
     bloomAvailable = true;
-    ri.Con_Printf(PRINT_ALL, "...GLSL bloom enabled\n");
+    ri.Con_Printf(PRINT_ALL, "...GLSL bloom enabled (framebuffer objects)\n");
 }
 
 void R_BloomShutdown(void)
@@ -450,36 +546,67 @@ void R_BloomShutdown(void)
     bloomAvailable = false;
 }
 
-void R_BloomFrame(void)
+// the view's rectangle in the window (GL's bottom-left origin), from the refdef the world view drew
+static refdef_t bloomView;
+
+qboolean R_BloomBeginScene(refdef_t *fd)
+{
+    if (!bloomAvailable || !bloomCompositeProgram || !bloomExtractProgram || !bloomBlurProgram ||
+        !bloomCvar || !bloomIntensityCvar || !bloomThresholdCvar || !bloomSaturationCvar ||
+        !vid.width || !vid.height || !bloomCvar->value || r_norefresh->value || fd == NULL)
+    {
+        // off: its memory too
+        if (bloomSceneFramebuffer && bloomCvar && !bloomCvar->value)
+            BloomDestroyTargets();
+        return false;
+    }
+
+    /* Cinematic and no-world-model views are not normal 3D frames. */
+    if (fd->rdflags & (RDF_NOWORLDMODEL | RDF_LETTERBOX))
+        return false;
+
+    if (gl_drawbuffer == NULL || stricmp(gl_drawbuffer->string, "GL_BACK") != 0)
+        return false;
+
+    if (gl_state.stereo_enabled)
+        return false;
+
+    if ((int)vid.width != bloomWidth || (int)vid.height != bloomHeight || !bloomSceneFramebuffer)
+    {
+        if (!BloomCreateTargets(vid.width, vid.height))
+        {
+            bloomAvailable = false;
+            ri.Con_Printf(PRINT_ALL, "Bloom disabled: its framebuffers could not be made\n");
+            return false;
+        }
+    }
+
+    bloomView = *fd;
+
+    // the world view's pass: cleared whole, nothing loaded
+    R_TBDR_BindFramebuffer(bloomSceneFramebuffer);
+    R_TBDR_ClearBound();
+    return true;
+}
+
+void R_BloomEndScene(void)
 {
     int width;
     int height;
     float intensity;
     float threshold;
     float saturation;
-
-    if (!bloomAvailable || !bloomCompositeProgram || !bloomExtractProgram || !bloomBlurProgram ||
-        !bloomCvar || !bloomIntensityCvar || !bloomThresholdCvar || !bloomSaturationCvar ||
-        !vid.width || !vid.height || !bloomCvar->value)
-        return;
-
-    /* Cinematic and no-world-model views are not normal 3D frames. */
-    if (r_newrefdef.rdflags & (RDF_NOWORLDMODEL | RDF_LETTERBOX))
-        return;
-
-    if (gl_drawbuffer == NULL || stricmp(gl_drawbuffer->string, "GL_BACK") != 0)
-        return;
-
-    if (gl_state.stereo_enabled)
-        return;
+    int viewX, viewY, viewWidth, viewHeight;
+    float s0, t0, s1, t1;
 
     width = vid.width;
     height = vid.height;
-    if (width != bloomWidth || height != bloomHeight)
-    {
-        if (!BloomCreateTargets(width, height))
-            return;
-    }
+
+    // the view's depth is done with: never stored
+    R_TBDR_InvalidateDepthStencil();
+
+    // the savegame picture, if asked for: the scene without the bloom, read from its own framebuffer, not the window
+    R_TakePendingSavegameShot();
 
     intensity = bloomIntensityCvar->value;
     threshold = bloomThresholdCvar->value;
@@ -509,70 +636,75 @@ void R_BloomFrame(void)
     gl_state.nTMU = 0;
     qglEnable(GL_TEXTURE_2D);
 
-    /* Preserve the finished 3D frame. */
-    qglBindTexture(GL_TEXTURE_2D, bloomSceneTexture);
-    qglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-
-    /* Bright pass: full scene -> half-resolution bright texture. */
+    /* Bright pass: the scene -> half-resolution bright texture. */
+    R_TBDR_BindFramebuffer(bloomEffectFramebuffer);
+    R_TBDR_ClearBound();
     qglViewport(0, 0, bloomSampleWidth, bloomSampleHeight);
+    qglBindTexture(GL_TEXTURE_2D, bloomSceneTexture);
     pglUseProgram(bloomExtractProgram);
     pglUniform1i(bloomExtractTextureUniform, 0);
     pglUniform2f(bloomExtractDownsampleTexelUniform,
                  1.0f / (float)width, 1.0f / (float)height);
     pglUniform1f(bloomExtractThresholdUniform, threshold);
     BloomDrawQuad();
-    pglUseProgram(0);
 
-    qglEnable(GL_TEXTURE_2D);
-    qglBindTexture(GL_TEXTURE_2D, bloomEffectTexture);
-    qglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
-                         bloomSampleWidth, bloomSampleHeight);
-
-    /* Horizontal Gaussian blur. */
+    /* Horizontal Gaussian blur: bright -> ping. */
+    R_TBDR_BindFramebuffer(bloomPingFramebuffer);
+    R_TBDR_ClearBound();
     qglBindTexture(GL_TEXTURE_2D, bloomEffectTexture);
     pglUseProgram(bloomBlurProgram);
     pglUniform1i(bloomBlurTextureUniform, 0);
     pglUniform2f(bloomBlurDirUniform,
                  1.0f / (float)bloomSampleWidth, 0.0f);
     BloomDrawQuad();
-    pglUseProgram(0);
 
-    qglEnable(GL_TEXTURE_2D);
+    /* Vertical Gaussian blur: ping -> bright (cleared: its bright pass is not needed any more). */
+    R_TBDR_BindFramebuffer(bloomEffectFramebuffer);
+    R_TBDR_ClearBound();
     qglBindTexture(GL_TEXTURE_2D, bloomPingTexture);
-    qglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
-                         bloomSampleWidth, bloomSampleHeight);
-
-    /* Vertical Gaussian blur. */
-    qglBindTexture(GL_TEXTURE_2D, bloomPingTexture);
-    pglUseProgram(bloomBlurProgram);
-    pglUniform1i(bloomBlurTextureUniform, 0);
     pglUniform2f(bloomBlurDirUniform,
                  0.0f, 1.0f / (float)bloomSampleHeight);
     BloomDrawQuad();
     pglUseProgram(0);
 
-    qglEnable(GL_TEXTURE_2D);
-    qglBindTexture(GL_TEXTURE_2D, bloomEffectTexture);
-    qglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
-                         bloomSampleWidth, bloomSampleHeight);
+    /* The window: the scene over the view's rectangle (the first draw of the window's pass, which starts with its
+       clear), then the blurred bright image added over it. */
+    R_TBDR_BindFramebuffer(0);
 
-    /* Restore the unmodified scene before applying bloom. Explicitly enabling
-       GL_TEXTURE_2D is essential because R_RenderView() can leave it disabled. */
-    qglViewport(0, 0, width, height);
+    viewX = bloomView.x;
+    viewWidth = bloomView.width;
+    viewHeight = bloomView.height;
+    viewY = height - bloomView.y - bloomView.height;
+    if (viewX < 0) viewX = 0;
+    if (viewY < 0) viewY = 0;
+    if (viewWidth > width - viewX) viewWidth = width - viewX;
+    if (viewHeight > height - viewY) viewHeight = height - viewY;
+    if (viewWidth <= 0 || viewHeight <= 0)
+    {
+        viewX = viewY = 0;
+        viewWidth = width;
+        viewHeight = height;
+    }
+    s0 = (float)viewX / (float)width;
+    s1 = (float)(viewX + viewWidth) / (float)width;
+    t0 = (float)viewY / (float)height;
+    t1 = (float)(viewY + viewHeight) / (float)height;
+
+    qglViewport(viewX, viewY, viewWidth, viewHeight);
     qglEnable(GL_TEXTURE_2D);
     qglBindTexture(GL_TEXTURE_2D, bloomSceneTexture);
     qglTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
     qglColor4f(1, 1, 1, 1);
-    BloomDrawQuad();
+    BloomDrawQuadRect(s0, t0, s1, t1);
 
-    /* Add the blurred bright image over the restored scene. */
+    /* Add the blurred bright image over the scene. */
     if (bloomDebugCvar && bloomDebugCvar->value)
     {
         qglEnable(GL_TEXTURE_2D);
         qglBindTexture(GL_TEXTURE_2D, bloomEffectTexture);
         qglTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
         qglColor4f(1, 1, 1, 1);
-        BloomDrawQuad();
+        BloomDrawQuadRect(s0, t0, s1, t1);
     }
     else
     {
@@ -585,7 +717,7 @@ void R_BloomFrame(void)
         pglUniform1i(bloomTextureUniform, 0);
         pglUniform1f(bloomIntensityUniform, intensity);
         pglUniform1f(bloomSaturationUniform, saturation);
-        BloomDrawQuad();
+        BloomDrawQuadRect(s0, t0, s1, t1);
         pglUseProgram(0);
     }
 

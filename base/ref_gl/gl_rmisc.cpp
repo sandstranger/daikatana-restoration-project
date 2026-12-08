@@ -54,12 +54,31 @@ typedef struct _TargaHeader {
 } TargaHeader;
 
 
-/* 
-================== 
+/*
+==================
 GL_ScreenShot_f
-================== 
-*/  
-void GL_ScreenShot_f (void) 
+
+The window is read at the end of the frame, before the swap (gl_tbdr.cpp): between frames its back buffer holds
+nothing defined (EGL_BUFFER_DESTROYED) and reading it there stalls the GPU.
+==================
+*/
+static qboolean gl_screenshotPending;
+static void GL_ScreenShotNow (void);
+
+void GL_ScreenShot_f (void)
+{
+	gl_screenshotPending = true;
+}
+
+void GL_TakePendingScreenShot (void)
+{
+	if (!gl_screenshotPending)
+		return;
+	gl_screenshotPending = false;
+	GL_ScreenShotNow();
+}
+
+static void GL_ScreenShotNow (void)
 {
 	byte		*buffer;
 	char		picname[80]; 
@@ -106,7 +125,10 @@ void GL_ScreenShot_f (void)
 	buffer[15] = vid.height>>8;
 	buffer[16] = 24;	// pixel size
 
-	qglReadPixels (0, 0, vid.width, vid.height, GL_RGB, GL_UNSIGNED_BYTE, buffer+18 ); 
+	// rows of width * 3 bytes, not padded to 4 (the buffer has no room for the padding)
+	qglPixelStorei (GL_PACK_ALIGNMENT, 1);
+	qglReadPixels (0, 0, vid.width, vid.height, GL_RGB, GL_UNSIGNED_BYTE, buffer+18 );
+	qglPixelStorei (GL_PACK_ALIGNMENT, 4);
 
 	// swap rgb to bgr
 	c = 18+vid.width*vid.height*3;
@@ -254,16 +276,21 @@ void ScaleDownScreenShot(byte *dst, byte *src, int dstWidth, int dstHeight, int 
 	}
 }
 
+/*
+** The savegame picture: asked for when the menu opens (the game draws its world once more in that frame,
+** cl_scrn.cpp), read right after the world view (RenderFrame). The window was read when asked before: between
+** frames its back buffer holds nothing defined (EGL_BUFFER_DESTROYED), and the read stalled the GPU.
+*/
+static qboolean savegameShotPending;
+
 void GetSavegameScreenShot()
 {
-//	int		i, j, temp;
-	int		i, temp;
-
 	// SCG[12/8/99]: Allocate memory for the shot
-	pSavegamePic = ( byte * ) ri.X_Malloc( IMAGE_SIZE, MEM_TAG_MISC );
+	if( pSavegamePic == NULL )
+		pSavegamePic = ( byte * ) ri.X_Malloc( IMAGE_SIZE, MEM_TAG_MISC );
 
-	// SCG[12/8/99]: Clean the buffer
-	memset( pSavegamePic, 0, 18 );
+	// SCG[12/8/99]: Clean the buffer (black until the world view is read)
+	memset( pSavegamePic, 0, IMAGE_SIZE );
 
 	// SCG[12/8/99]: write the .tga headerinfo
 	pSavegamePic[2]		= 2;		// uncompressed type
@@ -273,10 +300,24 @@ void GetSavegameScreenShot()
 	pSavegamePic[15]	= SCREENSHOT_HEIGHT >> 8;
 	pSavegamePic[16]	= 24;	// pixel size
 
+	savegameShotPending = true;
+}
+
+void R_TakePendingSavegameShot()
+{
+	int		i, temp;
+
+	if( !savegameShotPending || pSavegamePic == NULL )
+		return;
+	savegameShotPending = false;
+
 	byte *buffer = ( byte * ) ri.X_Malloc( vid.width * vid.height * 3, MEM_TAG_MISC );
 	memset (buffer, 0, 18);
 
+	// rows of width * 3 bytes, not padded to 4 (the buffer has no room for the padding)
+	qglPixelStorei( GL_PACK_ALIGNMENT, 1 );
 	qglReadPixels( 0, 0, vid.width, vid.height, GL_RGB, GL_UNSIGNED_BYTE, buffer );
+	qglPixelStorei( GL_PACK_ALIGNMENT, 4 );
 	
 	ScaleDownScreenShot(pSavegamePic + IMAGE_START,buffer,SCREENSHOT_WIDTH,SCREENSHOT_HEIGHT,vid.width,vid.height);
 
@@ -302,6 +343,7 @@ void ClearSavegameScreenShot()
 	// SCG[12/8/99]: Free the memory and set the pointer to NULL
 	ri.X_Free( pSavegamePic );
 	pSavegamePic = NULL;
+	savegameShotPending = false;
 }
 
 void SaveSavegameScreenShot( char *path, char *savename )

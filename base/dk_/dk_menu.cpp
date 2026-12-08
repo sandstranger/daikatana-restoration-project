@@ -444,7 +444,11 @@ void DKM_Enter(dk_main_button force_menu)
 
 	if( in_main_game() == true && (Cvar_VariableValue("unlimited_saves") != 0.0 || cl_savegem_count > 0) )
 	{
+		// read after the world view of the next frame, which draws it under the menu (cl_scrn.cpp)
+		extern qboolean scr_savegameShotFrame;
+
 		re.GetSavegameScreenShot();
+		scr_savegameShotFrame = true;
 	}
 
 /*

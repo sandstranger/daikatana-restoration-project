@@ -263,6 +263,9 @@ else()
     message(FATAL_ERROR "Missing OpenGL texture filtering source: ${DK_ROOT}/base/ref_gl/gl_texture_filter.cpp")
 endif()
 
+# render passes for tile based GPUs (the window's clear and invalidation, the bloom's framebuffers)
+list(APPEND REF_GL_SRC "${DK_ROOT}/base/ref_gl/gl_tbdr.cpp")
+
 list(REMOVE_DUPLICATES REF_GL_SRC)
 dk_collect_dsp_sources(AUDIO_MILES_SRC  "${DK_ROOT}/base/Audio/DkAudioEngine_Miles/DkAudioEngine_Miles.dsp")
 

@@ -191,7 +191,8 @@ static void RImp_SetGLAttributes(int msaa_samples)
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, useGLES2 ? 2 : 3);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-        SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+        // the renderer draws nothing with a stencil: no stencil to clear and to keep in the tiles
+        SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
         SDL_GL_SetAttribute(SDL_GL_STEREO, 0);
     }
 #else
@@ -809,6 +810,10 @@ void RImp_AppActivate(qboolean active)
 */
 void RImp_EndFrame(void)
 {
+    /* The window's pass ends here: the screenshot asked for is read, depth and stencil are invalidated so that
+       the tiles do not write them to memory (before Swappy's EGL fence too, which ends the pass early). */
+    R_TBDR_EndFrame();
+
     RImp_CheckError();
 
     if (gl_swapinterval != NULL && !gl_state.stereo_enabled)

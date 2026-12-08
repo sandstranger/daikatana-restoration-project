@@ -1295,43 +1295,16 @@ void R_Clear(void)
 {
 	GL_SetState(GLSTATE_PRESET1);
 
-	if (gl_ztrick->value)
-	{
-		static int trickframe;
-
-		if (gl_clear->value)
-			qglClear(GL_COLOR_BUFFER_BIT);
-
-		trickframe++;
-		if (trickframe & 1)
-		{
-			gldepthmin = 0;
-			gldepthmax = 0.49999;
-			//			qglDepthFunc (GL_LEQUAL);
-			GL_SetFunc(GLSTATE_DEPTH_FUNC, GL_LEQUAL, -1);
-		}
-		else
-		{
-			gldepthmin = 1;
-			gldepthmax = 0.5;
-			//			qglDepthFunc (GL_GEQUAL);
-			GL_SetFunc(GLSTATE_DEPTH_FUNC, GL_GEQUAL, -1);
-		}
-	}
-	else
-	{
-		if (gl_clear->value)
-			qglClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-		else
-			qglClear(GL_DEPTH_BUFFER_BIT);
-		gldepthmin = 0;
-		gldepthmax = 1;
-		//		qglDepthFunc( GL_LEQUAL );
-		GL_SetFunc(GLSTATE_DEPTH_FUNC, GL_LEQUAL, -1);
-	}
+	/* No clear here: the window's pass starts with a clear of color, depth and stencil at the first draw of the
+	   frame, the bloom's scene with one of its own (gl_tbdr.cpp). A depth clear here, before anything was drawn,
+	   started the window's pass even in the frames whose view goes to the bloom's scene, so the window was written
+	   to memory and loaded back. gl_ztrick and gl_clear are not used: the trick kept the depth buffer from frame to
+	   frame (half its range each), which a tile based GPU loads from memory at the start of every frame. */
+	gldepthmin = 0;
+	gldepthmax = 1;
+	GL_SetFunc(GLSTATE_DEPTH_FUNC, GL_LEQUAL, -1);
 
 	qglDepthRange(gldepthmin, gldepthmax);
-
 }
 
 //---------------------------------------------------------------------------
@@ -1444,8 +1417,7 @@ void R_RenderView(refdef_t* fd)
 
 	R_PushDlights();
 
-	if (gl_finish->value)
-		qglFinish();
+	/* gl_finish is not used: glFinish waited for the GPU to finish every frame before the next was recorded. */
 
 	R_SetupFrame();
 
@@ -1496,11 +1468,7 @@ void R_RenderView(refdef_t* fd)
 
 	//	R_DrawDepthHack();				// mike: weapon hack
 
-	if (!(r_newrefdef.rdflags & (RDF_NOWORLDMODEL | RDF_LETTERBOX)))  // don't draw in cinematic mode
-	{
-		inventory_DrawIcons();		 // draw inventory models
-		GL_Boost_Icons_Display();  // draw skill boost models
-	}
+	// the inventory and skill boost models are drawn by RenderFrame, after the view (and its bloom)
 
 	if (r_speeds->value)
 	{
@@ -1673,9 +1641,28 @@ void RenderFrame(refdef_t* fd)
 
 	R_DoRotations();
 
-	R_RenderView(fd);
+	/* With the bloom on the view goes to a framebuffer of its own, then to the window with the bloom over it. */
+	if (R_BloomBeginScene(fd))
+	{
+		R_RenderView(fd);
+		R_BloomEndScene();
+	}
+	else
+	{
+		R_RenderView(fd);
+	}
 
-	R_BloomFrame();
+	// the savegame picture: the view without the HUD models (taken by R_BloomEndScene when the bloom is on)
+	if (!r_norefresh->value)
+		R_TakePendingSavegameShot();
+
+	/* The inventory and skill boost models: they clear the depth and set the viewport of their own, outside the
+	   view's rectangle too, so they go to the window after the view, not into the bloom's scene. */
+	if (!r_norefresh->value && !(fd->rdflags & (RDF_NOWORLDMODEL | RDF_LETTERBOX)))  // don't draw in cinematic mode
+	{
+		inventory_DrawIcons();		 // draw inventory models
+		GL_Boost_Icons_Display();  // draw skill boost models
+	}
 
 	R_SetLightLevel();
 	R_SetGL2D();
@@ -2238,6 +2225,9 @@ int R_Init(void* hinstance, void* hWnd)
 
 	GL_SetDefaultState();
 
+	// render passes for tile based GPUs: framebuffer objects, invalidation, the draw hooks that clear the window
+	R_TBDR_Init();
+
 	/*
 	** draw our stereo patterns
 	*/
@@ -2284,6 +2274,7 @@ void R_Shutdown(void)
 
 	R_BloomShutdown();
 	R_TextureFilterShutdown();
+	R_TBDR_Shutdown();
 
 	Mod_FreeAll();
 
@@ -2361,6 +2352,9 @@ void BeginFrame(float camera_separation)
 			putenv(envbuffer);
 		}
 	}
+
+	// the window's pass starts (with its clear) at the first draw into it
+	R_TBDR_BeginFrame();
 
 	RImp_BeginFrame(camera_separation);
 
