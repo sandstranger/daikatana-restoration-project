@@ -412,6 +412,7 @@ DWORD GetCurrentDirectoryA(DWORD size, char *buf) {
 struct DKFind {
     std::string dir;
     std::string pattern;
+    bool noExtension = false;   // the pattern ended in a dot: only the names without one
     DIR *handle = nullptr;
 };
 
@@ -425,6 +426,9 @@ static void FileTimeFromUnix(time_t t, FILETIME *ft) {
 static bool FindNextEntry(DKFind *find, std::string &name, struct stat &st) {
     while (struct dirent *entry = readdir(find->handle)) {
         if (fnmatch(find->pattern.c_str(), entry->d_name, FNM_CASEFOLD) != 0) {
+            continue;
+        }
+        if (find->noExtension && strchr(entry->d_name, '.')) {
             continue;
         }
         const std::string full = (find->dir.empty() ? std::string(".") : find->dir) + "/" + entry->d_name;
@@ -457,6 +461,15 @@ static DKFind *OpenFind(const char *pattern) {
     // "*.*" is every file on Windows, also the ones without a dot
     if (find->pattern == "*.*") {
         find->pattern = "*";
+    }
+    // A pattern ending in a dot, "*." the common one, is the names without an extension on Windows: the save and
+    // load menus list the save folders (save/savea ...) with it. fnmatch wanted a name ending in a dot, none did,
+    // and both menus' lists stayed empty: nothing to pick, the Save button with no slot to write.
+    else if (find->pattern.size() > 1 && find->pattern.back() == '.' && find->pattern != "..") {
+        while (find->pattern.size() > 1 && find->pattern.back() == '.') {
+            find->pattern.pop_back();
+        }
+        find->noExtension = true;
     }
     find->handle = opendir(find->dir.empty() ? "." : find->dir.c_str());
     if (!find->handle) {

@@ -2306,6 +2306,12 @@ void Qcommon_Init (int argc, char **argv)
 
 	DKNeuralAI_Init();
 
+#ifdef __ANDROID__
+	// Android: saving needs no save gems, ever (the options menu's "Unlimited Saves" on for good). Write protected
+	// before the configs run: neither they, the command line nor that menu turn it off again.
+	Cvar_FullSet ("unlimited_saves", "1", CVAR_ARCHIVE | CVAR_NOSET);
+#endif
+
     if (!dedicated->value)
     {
 	    Cbuf_AddText ("exec daikatana.cfg\n");
