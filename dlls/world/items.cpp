@@ -1478,7 +1478,7 @@ userEntity_t *ITEM_GetItemOwnerIsPointingAt(userEntity_t *self)
 //			tr = gstate->TraceLine_q2( Start, Destination, hook->owner, MASK_ALL);
 			tr = gstate->TraceLineTrigger( Start, Destination, hook->owner, MASK_ALL, SVF_ITEM );
 			// If we have hit something marked as an item then return it as the entity
-			SIDEKICK_Drop_Markers((Start + (Dir *(800*tr.fraction))),1.25f);
+			SIDEKICK_Drop_Markers(DK_LVALUE((Start + (Dir *(800*tr.fraction)))),1.25f);
 			if(tr.fraction < 1.0f && (tr.ent->flags & FL_ITEM))
 			{
 				return tr.ent;

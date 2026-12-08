@@ -565,7 +565,7 @@ void buboid_start_pain( userEntity_t *self, userEntity_t *attacker, float kick, 
 			if( goaltype == GOALTYPE_BUBOID_RESURRECT )
 			{
 				if( self != attacker )
-					com->Damage( self, self, self, CVector(0, 0, 0), CVector(0, 0, 0), 32047, DAMAGE_NONE );
+					com->Damage( self, self, self, DK_LVALUE(CVector(0, 0, 0)), DK_LVALUE(CVector(0, 0, 0)), 32047, DAMAGE_NONE );
 			}
 			else
 				AI_StartPain( self, attacker, kick, damage );

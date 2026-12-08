@@ -927,37 +927,37 @@ void ArtFX_StavrosAmmo(trackParamData_t *trackData)
 	V_AddLight(trackData->origin,tracker->lightSize,1,-0.5,-0.5);
 
 	CVector flamecolor(0.8 + 0.1*crand(),0.4 + 0.1*crand(), 0.2 + 0.1*crand());
-	CL_GenerateComplexParticle2(trackData->origin,					// emission origin
-								CVector(0,0,1),						// some direction thinggy
-								flamecolor,				// color
-								CVector(0.8,1.0,0),					// alpha (start, depletion, rand)
+	CL_GenerateComplexParticle2(trackData->origin,					DK_LVALUE(// emission origin
+								CVector(0,0,1)),						// some direction thinggy
+								flamecolor,				DK_LVALUE(// color
+								CVector(0.8,1.0,0)),					// alpha (start, depletion, rand)
 								3+2*crand(),						// scale
 								2,									// count
 								30,									// spread
 								40,									// velocity
-								PARTICLE_FIRE,						// particle type
-								CVector(0,0,2));					// gravity
+								PARTICLE_FIRE,						DK_LVALUE(// particle type
+								CVector(0,0,2)));					// gravity
 
 	flamecolor.Set(0.8 + 0.1*crand(),0.4 + 0.1*crand(), 0.2 + 0.1*crand());
-	CL_GenerateComplexParticle2(trackData->origin,					// emission origin
-								CVector(0,0,1),						// some direction thinggy
-								flamecolor,				// color
-								CVector(0.8,1.0,0),					// alpha (start, depletion, rand)
+	CL_GenerateComplexParticle2(trackData->origin,					DK_LVALUE(// emission origin
+								CVector(0,0,1)),						// some direction thinggy
+								flamecolor,				DK_LVALUE(// color
+								CVector(0.8,1.0,0)),					// alpha (start, depletion, rand)
 								3+2*crand(),						// scale
 								2,									// count
 								30,									// spread
 								40,									// velocity
-								PARTICLE_FIRE,						// particle type
-								CVector(0,0,2));					// gravity
+								PARTICLE_FIRE,						DK_LVALUE(// particle type
+								CVector(0,0,2)));					// gravity
 
-	CL_GenerateComplexParticle2(trackData->origin,					// emission origin
-								CVector(0,0,1),						// some direction thinggy
-								CVector(0.1,0.1,0.1),			// color
-								CVector(0.6,0.5,0),					// alpha (start, depletion, rand)
+	CL_GenerateComplexParticle2(trackData->origin,					DK_LVALUE(// emission origin
+								CVector(0,0,1)),						DK_LVALUE(// some direction thinggy
+								CVector(0.1,0.1,0.1)),			DK_LVALUE(// color
+								CVector(0.6,0.5,0)),					// alpha (start, depletion, rand)
 								1+0.5*crand(),						// scale
 								1,									// count
 								50,									// spread
 								40,									// velocity
-								PARTICLE_SMOKE,						// particle type
-								CVector(0,0,4));					// gravity
+								PARTICLE_SMOKE,						DK_LVALUE(// particle type
+								CVector(0,0,4)));					// gravity
 }

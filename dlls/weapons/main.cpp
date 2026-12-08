@@ -932,7 +932,7 @@ void toggleWeaponMode(userEntity_t *self)
     // find index of current weapon in weaponList
     winfo=(weaponInfo_t **)weaponList;
     numEntries=sizeof(weaponList)/sizeof(weaponList[0][0]);
-    for ( int i=0; i<numEntries; i++,winfo++ )
+    int i=0; for (; i<numEntries; i++,winfo++ )
         if ( *winfo && !strcmp(weapon->className,(*winfo)->weaponName) )
             break;
 

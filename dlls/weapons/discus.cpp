@@ -521,7 +521,7 @@ void discusThink(userEntity_t *self)
     } 
 	else if (!hook->target && hook->sSeekTarget)
 	{
-        hook->target = selectTarget(self, CVector(0.25, 0.25, 2000), SELECT_TARGET_PATH, NULL);
+        hook->target = selectTarget(self, DK_LVALUE(CVector(0.25, 0.25, 2000)), SELECT_TARGET_PATH, NULL);
 		if ((hook->target != self->owner) && !validateTarget(self->owner,hook->target,0,TARGET_DM,TARGET_ALWAYS,TARGET_DM,TARGET_NEVER))
 			hook->target = NULL;
     }
@@ -597,7 +597,7 @@ void discusTouch(userEntity_t *self, userEntity_t *other,cplane_t *plane, csurfa
     else
     {
         winfoPlayAttn(self, SND_HIT1, 1.0f, 32.0f, 1024.0f);
-        clientSparks(self->s.origin,plane->normal, 1, CVector(1.0f, 1.0f, 0.4f));
+        clientSparks(self->s.origin,plane->normal, 1, DK_LVALUE(CVector(1.0f, 1.0f, 0.4f)));
     }
 
 	if (backToPlayer)
@@ -749,7 +749,7 @@ void spinDiscus(userEntity_t *self)
         hook->sSeekTarget = 1;
 		vecGoal = hook->target->s.origin - self->s.origin;
 		vecGoal.Multiply(2);
-        tr = gstate->TraceLine_q2( self->s.origin, self->s.origin + vecGoal, self, MASK_SOLID );
+        tr = gstate->TraceLine_q2( self->s.origin, DK_LVALUE(self->s.origin + vecGoal), self, MASK_SOLID );
 //        tr = gstate->TraceLine_q2( self->s.origin, hook->target->s.origin, self, MASK_SOLID );
 //        if ( tr.ent && (tr.fraction >= 1.0) && !tr.startsolid && !tr.allsolid )
 		if (com->Visible(self,hook->owner))

@@ -158,7 +158,7 @@ static const char *bloomBlurShader =
 
 static void *BloomProc(const char *name)
 {
-    return SDL_GL_GetProcAddress(name);
+    return QGL_GetProcAddress(name);
 }
 
 static qboolean BloomLoadProcs(void)

@@ -1260,7 +1260,7 @@ void	deco_explode_think (userEntity_t *self)
 		ai_gib_sound( self);
 		for(i=0;i < max_gibs ; i++)
 		{
-			ai_throw_gib(self, gib_models[GIB_TORSO+i], CVector(rnd() * 16 - 8, rnd() * 16 - 8, rnd() * 16 - 8),CVector(crand(),crand(),crand()) , GIB_TORSO+i );
+			ai_throw_gib(self, gib_models[GIB_TORSO+i], DK_LVALUE(CVector(rnd() * 16 - 8, rnd() * 16 - 8, rnd() * 16 - 8)),CVector(crand(),crand(),crand()) , GIB_TORSO+i );
 		}
 		self->think = NULL;
 		gstate->RemoveEntity(self);

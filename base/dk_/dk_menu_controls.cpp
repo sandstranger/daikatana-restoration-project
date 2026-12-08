@@ -2460,7 +2460,8 @@ scroller(),
 file_list_box(),
 isDateTime(true)
 {
-	CInterfaceBox::CInterfaceBox();
+	// (the base CInterfaceBox is default-constructed before this body runs; naming its constructor here is
+	// an MSVC-only expression that made a temporary)
 	memset(filter,0,sizeof(filter));
 	refreshFunc = DefRefresh;
 	verifyFunc = NULL;
@@ -2491,7 +2492,7 @@ void CInterfaceFileBox::Init(int32 left, int32 top, int32 right, int32 bottom, i
 
 	// scroll bar
 	scroller.Init(right - SCROLL_WIDTH,top,right,bottom,2,true);
-	static_highlight.SetBKColor(CVector(1,1,0));
+	static_highlight.SetBKColor(DK_LVALUE(CVector(1,1,0)));
 }
 
 //---------------------------------------------------------------------------------------------------------------------

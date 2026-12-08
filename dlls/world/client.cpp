@@ -5793,7 +5793,7 @@ void dll_PutClientInServer(userEntity_t *self)
 	if( ( gstate->nLevelTransitionType != 1 ) && ( gstate->nLevelTransitionType != 3 ) )
 	{
 		// SCG[1/31/00]: cleat out stats
-		for( int i = 0; i < MAX_STATS; i++ )
+		int i = 0; for (; i < MAX_STATS; i++ )
 		{
 			client->ps.stats[i]				= 0;
 		}

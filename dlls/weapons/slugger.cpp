@@ -498,7 +498,7 @@ void cordite_explode(userEntity_t *self)
 	WEAPON_HIT(self->owner,num);
 
     spawn_sprite_explosion(self,self->s.origin,false);
-    spawnPolyExplosion(self->s.origin, self->s.angles, 2, 400, CVector(1,1,0.5), PEF_SOUND|PEF_ANGLES);
+    spawnPolyExplosion(self->s.origin, self->s.angles, 2, 400, DK_LVALUE(CVector(1,1,0.5)), PEF_SOUND|PEF_ANGLES);
 
 //    flashClients(self,.8,.8,.5,.3);
 

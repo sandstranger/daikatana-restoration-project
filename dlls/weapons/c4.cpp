@@ -498,7 +498,7 @@ void c4Touch(userEntity_t *self, userEntity_t *other,cplane_t *plane, csurface_t
     {
         if(surf && surf->flags & SURF_GLASS)
         {
-            com->Damage(other, self, hook->owner, self->s.origin, other->s.origin - self->s.origin, 32000, DAMAGE_INERTIAL);
+            com->Damage(other, self, hook->owner, self->s.origin, DK_LVALUE(other->s.origin - self->s.origin), 32000, DAMAGE_INERTIAL);
             return;
         }
         c4Explode(self);

@@ -2186,7 +2186,7 @@ realcheck:
 	start.x = stop.x = (mins.x + maxs.x)*0.5;
 	start.y = stop.y = (mins.y + maxs.y)*0.5;
 	stop.z = start.z - 2*STEPSIZE;
-	trace = gi.TraceBox(start, CVector( 0, 0, 0 ), CVector( 0, 0, 0 ), stop, ent, MASK_MONSTERSOLID);
+	trace = gi.TraceBox(start, DK_LVALUE(CVector( 0, 0, 0 )), DK_LVALUE(CVector( 0, 0, 0 )), stop, ent, MASK_MONSTERSOLID);
 
 	if (trace.fraction == 1.0)
 		return false;
@@ -2199,7 +2199,7 @@ realcheck:
 			start.x = stop.x = x ? maxs.x : mins.x;
 			start.y = stop.y = y ? maxs.y : mins.y;
 			
-			trace = gi.TraceBox(start, CVector( 0, 0, 0 ), CVector( 0, 0, 0 ), stop, ent, MASK_MONSTERSOLID);
+			trace = gi.TraceBox(start, DK_LVALUE(CVector( 0, 0, 0 )), DK_LVALUE(CVector( 0, 0, 0 )), stop, ent, MASK_MONSTERSOLID);
 			
 			if (trace.fraction != 1.0 && trace.endpos.z > bottom)
 				bottom = trace.endpos.z;

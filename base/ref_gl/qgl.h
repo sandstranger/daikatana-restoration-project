@@ -11,6 +11,10 @@
 qboolean QGL_Init( const char *dllname );
 void     QGL_Shutdown( void );
 
+// Every GL entry point the renderer looks up by name (QGL_Init, the extensions, bloom, texture filtering): SDL's
+// GL loader on Windows; on Android the pointers glad loaded (GL 2.1 on gl4es / NG-GL4ES, see qgl_win.cpp).
+void    *QGL_GetProcAddress( const char *name );
+
 #ifndef APIENTRY
 #  define APIENTRY
 #endif

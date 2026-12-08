@@ -360,7 +360,7 @@ void item_pack_explode(userEntity_t *self)
 		FLAG_Drop(ihook->pOwner);
 
 	// spawn a cool looking explosion thinggy
-	spawnPolyExplosion( self->s.origin, 1.4, 300, CVector(0.8,0.4,0.2), TE_POLYEXPLOSION_SND );
+	spawnPolyExplosion( self->s.origin, 1.4, 300, DK_LVALUE(CVector(0.8,0.4,0.2)), TE_POLYEXPLOSION_SND );
 	spawn_sprite_explosion (self, self->s.origin, false);
 	spawn_small_sprite_explosion(self, self->s.origin, false);
 

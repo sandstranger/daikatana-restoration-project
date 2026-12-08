@@ -68,6 +68,15 @@ cvar_t *joy_yawsensitivity;
 cvar_t *joy_upthreshold;
 cvar_t *joy_upsensitivity;
 
+/* Modern gamepad layout (on by default on Android): left stick moves and strafes, right stick looks around (no
+ * +mlook needed), the triggers are buttons, the menus are driven with the d-pad / left stick, A and B. With
+ * joy_advanced 1 the old six-axis Win32 mapping above takes over again. */
+cvar_t *joy_twinstick;
+cvar_t *joy_deadzone;
+cvar_t *joy_look_sensitivity;
+cvar_t *joy_move_sensitivity;
+cvar_t *joy_invert_y;
+
 static bool joy_avail;
 static bool joy_advancedinit;
 static bool joy_haspov;
@@ -75,8 +84,12 @@ static uint32_t joy_oldbuttonstate;
 static uint32_t joy_oldpovstate;
 static int joy_numbuttons;
 
-static SDL_Gamepad *joy_gamepad;
-static SDL_JoystickID joy_instance_id;
+/* Every connected gamepad is read, as one: buttons pressed on any of them, each axis from the one pushed the
+ * furthest. On Android the launcher's on-screen stick is a virtual gamepad of its own (it appears when the stick
+ * is first touched) and a real pad can be there with it. */
+#define JOY_MAX_GAMEPADS 8
+static SDL_Gamepad *joy_gamepads[JOY_MAX_GAMEPADS];
+static int joy_gamepad_count;
 
 static SDL_Window *g_sdl_window;
 static bool g_sdl_initialized;
@@ -120,6 +133,221 @@ static const SDL_GamepadButton joy_buttons[] =
 };
 
 #define JOY_MAPPED_BUTTONS ((int)(sizeof(joy_buttons) / sizeof(joy_buttons[0])))
+
+/* Gamepad inputs that become key events: the buttons above, the d-pad, the triggers and (in the menus only) the
+ * left stick pushed in a direction. The key sent on a press is remembered, so that its release goes to the same
+ * key even when the menu opened or closed in between. */
+enum
+{
+    JOY_SLOT_DPAD_UP = JOY_MAPPED_BUTTONS,
+    JOY_SLOT_DPAD_RIGHT,
+    JOY_SLOT_DPAD_DOWN,
+    JOY_SLOT_DPAD_LEFT,
+    JOY_SLOT_LEFT_TRIGGER,
+    JOY_SLOT_RIGHT_TRIGGER,
+    JOY_SLOT_STICK_UP,
+    JOY_SLOT_STICK_RIGHT,
+    JOY_SLOT_STICK_DOWN,
+    JOY_SLOT_STICK_LEFT,
+    JOY_SLOTS
+};
+
+#define JOY_TRIGGER_PRESS   16384   /* half way down (SDL triggers go 0..32767) */
+#define JOY_STICK_MENU      0.6f    /* how far the left stick goes to step through a menu */
+#define JOY_REPEAT_DELAY    400     /* ms, then a key repeats in the menus like a held keyboard key */
+#define JOY_REPEAT_INTERVAL 120
+
+static unsigned IN_EventTime(void);
+
+static int joy_sent_key[JOY_SLOTS];
+static unsigned joy_press_time[JOY_SLOTS];
+static unsigned joy_repeat_time[JOY_SLOTS];
+static bool joy_default_binds_applied;
+
+/* key events of the buttons in the game: what the Win32 joystick code sent (K_JOY1-4 and K_AUX), the triggers
+ * on two free AUX keys; Start is always Escape (the menu) */
+static int IN_GamepadGameKey(int slot)
+{
+    if (slot < JOY_MAPPED_BUTTONS)
+    {
+        if (joy_buttons[slot] == SDL_GAMEPAD_BUTTON_START)
+            return K_ESCAPE;
+        return (slot < 4) ? (K_JOY1 + slot) : (K_AUX1 + slot);
+    }
+    switch (slot)
+    {
+    case JOY_SLOT_DPAD_UP:       return K_AUX29;
+    case JOY_SLOT_DPAD_RIGHT:    return K_AUX30;
+    case JOY_SLOT_DPAD_DOWN:     return K_AUX31;
+    case JOY_SLOT_DPAD_LEFT:     return K_AUX32;
+    case JOY_SLOT_LEFT_TRIGGER:  return K_AUX27;
+    case JOY_SLOT_RIGHT_TRIGGER: return K_AUX28;
+    default:                     return 0;     // the stick moves the player in the game
+    }
+}
+
+// in the menus and the console: arrows, A is Enter, B / Back / Start leave
+static int IN_GamepadMenuKey(int slot)
+{
+    if (slot < JOY_MAPPED_BUTTONS)
+    {
+        switch (joy_buttons[slot])
+        {
+        case SDL_GAMEPAD_BUTTON_SOUTH: return K_ENTER;
+        case SDL_GAMEPAD_BUTTON_EAST:
+        case SDL_GAMEPAD_BUTTON_BACK:
+        case SDL_GAMEPAD_BUTTON_START: return K_ESCAPE;
+        default:                       return IN_GamepadGameKey(slot);
+        }
+    }
+    switch (slot)
+    {
+    case JOY_SLOT_DPAD_UP:
+    case JOY_SLOT_STICK_UP:      return K_UPARROW;
+    case JOY_SLOT_DPAD_RIGHT:
+    case JOY_SLOT_STICK_RIGHT:   return K_RIGHTARROW;
+    case JOY_SLOT_DPAD_DOWN:
+    case JOY_SLOT_STICK_DOWN:    return K_DOWNARROW;
+    case JOY_SLOT_DPAD_LEFT:
+    case JOY_SLOT_STICK_LEFT:    return K_LEFTARROW;
+    default:                     return IN_GamepadGameKey(slot);
+    }
+}
+
+static bool IN_GamepadDrivesMenu(void)
+{
+    return cls.key_dest == key_menu || cls.key_dest == key_console;
+}
+
+static bool IN_GamepadSlotRepeats(int key)
+{
+    return key == K_UPARROW || key == K_DOWNARROW || key == K_LEFTARROW || key == K_RIGHTARROW;
+}
+
+// what the gamepad keys do when nothing is bound to them (the game's own keys menu rebinds them); force: bind
+// them whatever they had
+static void IN_ApplyDefaultGamepadBinds(bool force)
+{
+    static const struct
+    {
+        SDL_GamepadButton button;
+        const char *command;
+    } button_binds[] =
+    {
+        { SDL_GAMEPAD_BUTTON_SOUTH,          "+moveup" },
+        { SDL_GAMEPAD_BUTTON_EAST,           "+movedown" },
+        { SDL_GAMEPAD_BUTTON_WEST,           "+use" },
+        { SDL_GAMEPAD_BUTTON_NORTH,          "hud_cycle" },
+        { SDL_GAMEPAD_BUTTON_BACK,           "scoreboard" },
+        { SDL_GAMEPAD_BUTTON_LEFT_STICK,     "+speed" },
+        { SDL_GAMEPAD_BUTTON_RIGHT_STICK,    "centerview" },
+        { SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,  "weapprev" },
+        { SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, "weapnext" },
+    };
+    static const struct
+    {
+        int slot;
+        const char *command;
+    } slot_binds[] =
+    {
+        { JOY_SLOT_DPAD_UP,       "hud_use" },
+        { JOY_SLOT_DPAD_RIGHT,    "hud_next" },
+        { JOY_SLOT_DPAD_DOWN,     "sidekick_swap" },
+        { JOY_SLOT_DPAD_LEFT,     "hud_prev" },
+        { JOY_SLOT_LEFT_TRIGGER,  "+speed" },
+        { JOY_SLOT_RIGHT_TRIGGER, "+attack" },
+    };
+    int i;
+    int slot;
+
+    for (i = 0; i < (int)(sizeof(button_binds) / sizeof(button_binds[0])); i++)
+    {
+        for (slot = 0; slot < JOY_MAPPED_BUTTONS; slot++)
+        {
+            if (joy_buttons[slot] != button_binds[i].button)
+                continue;
+            const int key = IN_GamepadGameKey(slot);
+            if (key && (force || !keybindings[key] || !keybindings[key][0]))
+                Key_SetBinding(key, button_binds[i].command);
+        }
+    }
+    for (i = 0; i < (int)(sizeof(slot_binds) / sizeof(slot_binds[0])); i++)
+    {
+        const int key = IN_GamepadGameKey(slot_binds[i].slot);
+        if (key && (force || !keybindings[key] || !keybindings[key][0]))
+            Key_SetBinding(key, slot_binds[i].command);
+    }
+}
+
+#ifdef __ANDROID__
+/* The launcher's on-screen buttons send these keys (its Daikatana layout, DaikatanaControlsLayout.kt). They are
+ * bound once, the first time the game runs on Android (in_android_defaults, saved with the config), together with
+ * the gamepad's keys and free look for the touch camera: afterwards the game's own menus change them for good. */
+#define IN_ANDROID_DEFAULTS_VERSION 1
+
+static void IN_ApplyAndroidDefaults(void)
+{
+    static const struct
+    {
+        int key;
+        const char *command;
+    } touch_binds[] =
+    {
+        { K_CTRL,       "+attack" },
+        { K_SPACE,      "+moveup" },
+        { 'c',          "+movedown" },
+        { 'e',          "+use" },
+        { K_SHIFT,      "+speed" },
+        { K_MWHEELUP,   "weapnext" },
+        { K_MWHEELDOWN, "weapprev" },
+        { '1',          "weapon_select_1" },
+        { '2',          "weapon_select_2" },
+        { '3',          "weapon_select_3" },
+        { '4',          "weapon_select_4" },
+        { '5',          "weapon_select_5" },
+        { '6',          "weapon_select_6" },
+        { '7',          "weapon_select_7" },
+        { K_TAB,        "hud_cycle" },
+        { '[',          "hud_prev" },
+        { ']',          "hud_next" },
+        { K_ENTER,      "hud_use" },
+        { 'q',          "sidekick_swap" },
+        { K_F1,         "sidekick_come" },
+        { K_F2,         "sidekick_stay" },
+        { K_F3,         "sidekick_attack" },
+        { K_F4,         "sidekick_get" },
+        { K_F5,         "sidekick_backoff" },
+        { 'x',          "scoreboard" },
+    };
+    cvar_t *applied = Cvar_Get("in_android_defaults", "0", CVAR_ARCHIVE);
+    int i;
+
+    if (applied->value >= IN_ANDROID_DEFAULTS_VERSION)
+    {
+        IN_ApplyDefaultGamepadBinds(false);
+        return;
+    }
+
+    for (i = 0; i < (int)(sizeof(touch_binds) / sizeof(touch_binds[0])); i++)
+        Key_SetBinding(touch_binds[i].key, touch_binds[i].command);
+    IN_ApplyDefaultGamepadBinds(true);
+    // the touch camera and the right stick look up and down without +mlook
+    Cvar_SetValue("freelook", 1);
+    Cvar_SetValue("in_android_defaults", IN_ANDROID_DEFAULTS_VERSION);
+}
+#endif
+
+static void IN_ReleaseGamepadKeys(void)
+{
+    int i;
+
+    for (i = 0; i < JOY_SLOTS; i++)
+    {
+        if (joy_sent_key[i])
+            Key_Event(joy_sent_key[i], false, IN_EventTime());
+        joy_sent_key[i] = 0;
+    }
+}
 
 static unsigned IN_EventTime(void)
 {
@@ -240,58 +468,55 @@ void IN_MLookUp(void)
         IN_CenterView();
 }
 
+static void IN_ResetGamepadState(void)
+{
+    int i;
+
+    joy_oldbuttonstate = 0;
+    joy_oldpovstate = 0;
+    joy_avail = joy_gamepad_count > 0;
+    joy_haspov = joy_avail;
+    joy_numbuttons = joy_avail ? JOY_MAPPED_BUTTONS : 0;
+    for (i = 0; i < JOY_MAX_AXES; i++)
+        joy_raw_values[i] = 32768;
+}
+
+// all of them (shutdown, in_joystick 0, the launcher's request to look again)
 static void IN_CloseGamepad(void)
 {
     int i;
 
-    if (joy_gamepad != NULL)
-    {
-        for (i = 0; i < JOY_MAPPED_BUTTONS; i++)
-        {
-            if (joy_oldbuttonstate & (1U << i))
-                Key_Event((i < 4) ? (K_JOY1 + i) : (K_AUX1 + i), false, IN_EventTime());
-        }
-
-        for (i = 0; i < 4; i++)
-        {
-            if (joy_oldpovstate & (1U << i))
-                Key_Event(K_AUX29 + i, false, IN_EventTime());
-        }
-
-        SDL_CloseGamepad(joy_gamepad);
-        joy_gamepad = NULL;
-        joy_instance_id = 0;
-    }
-
-    joy_oldbuttonstate = 0;
-    joy_oldpovstate = 0;
-    joy_avail = false;
-    joy_haspov = false;
-    joy_numbuttons = 0;
-    for (i = 0; i < JOY_MAX_AXES; i++)
-        joy_raw_values[i] = 32768;
+    IN_ReleaseGamepadKeys();
+    for (i = 0; i < joy_gamepad_count; i++)
+        SDL_CloseGamepad(joy_gamepads[i]);
+    joy_gamepad_count = 0;
+    IN_ResetGamepadState();
 }
 
 static bool IN_OpenGamepadByID(SDL_JoystickID instance_id)
 {
     SDL_Gamepad *gamepad;
     const char *name;
+    int i;
 
-    if (joy_gamepad != NULL)
-        return true;
+    for (i = 0; i < joy_gamepad_count; i++)
+    {
+        if (SDL_GetGamepadID(joy_gamepads[i]) == instance_id)
+            return true;
+    }
+    if (joy_gamepad_count >= JOY_MAX_GAMEPADS)
+        return false;
 
     gamepad = SDL_OpenGamepad(instance_id);
     if (gamepad == NULL)
         return false;
 
-    joy_gamepad = gamepad;
-    joy_instance_id = SDL_GetGamepadID(gamepad);
-    joy_avail = true;
-    joy_haspov = true;
-    joy_numbuttons = JOY_MAPPED_BUTTONS;
-    joy_oldbuttonstate = 0;
-    joy_oldpovstate = 0;
-    joy_advancedinit = false;
+    joy_gamepads[joy_gamepad_count++] = gamepad;
+    if (joy_gamepad_count == 1)
+    {
+        IN_ResetGamepadState();
+        joy_advancedinit = false;
+    }
 
     name = SDL_GetGamepadName(gamepad);
     if (name != NULL)
@@ -304,43 +529,59 @@ static bool IN_OpenGamepadByID(SDL_JoystickID instance_id)
     return true;
 }
 
+// every gamepad SDL knows of; true when there is one
 static bool IN_OpenFirstGamepad(void)
 {
     SDL_JoystickID *ids;
     int count;
-    bool result;
+    int i;
 
     ids = SDL_GetGamepads(&count);
-    if (ids == NULL || count <= 0)
+    if (ids != NULL)
     {
-        if (ids != NULL)
-            SDL_free(ids);
-        return false;
+        for (i = 0; i < count; i++)
+            IN_OpenGamepadByID(ids[i]);
+        SDL_free(ids);
     }
+    return joy_gamepad_count > 0;
+}
 
-    result = IN_OpenGamepadByID(ids[0]);
-    SDL_free(ids);
+// the axis of the gamepad pushed the furthest that way, -32768..32767
+static Sint16 IN_GamepadAxisRaw(SDL_GamepadAxis axis)
+{
+    Sint16 result = 0;
+    int i;
+
+    for (i = 0; i < joy_gamepad_count; i++)
+    {
+        const Sint16 value = SDL_GetGamepadAxis(joy_gamepads[i], axis);
+        if (abs((int)value) > abs((int)result))
+            result = value;
+    }
     return result;
+}
+
+static bool IN_GamepadButtonDown(SDL_GamepadButton button)
+{
+    int i;
+
+    for (i = 0; i < joy_gamepad_count; i++)
+    {
+        if (SDL_GetGamepadButton(joy_gamepads[i], button))
+            return true;
+    }
+    return false;
 }
 
 static void IN_UpdateGamepadAxes(void)
 {
-    Sint16 value;
-
-    if (!joy_gamepad)
+    if (!joy_gamepad_count)
         return;
 
-    value = SDL_GetGamepadAxis(joy_gamepad, SDL_GAMEPAD_AXIS_LEFTX);
-    joy_raw_values[JOY_AXIS_X] = (uint32_t)((int)value + 32768);
-
-    value = SDL_GetGamepadAxis(joy_gamepad, SDL_GAMEPAD_AXIS_LEFTY);
-    joy_raw_values[JOY_AXIS_Y] = (uint32_t)((int)value + 32768);
-
-    value = SDL_GetGamepadAxis(joy_gamepad, SDL_GAMEPAD_AXIS_RIGHTX);
-    joy_raw_values[JOY_AXIS_R] = (uint32_t)((int)value + 32768);
-
-    value = SDL_GetGamepadAxis(joy_gamepad, SDL_GAMEPAD_AXIS_RIGHTY);
-    joy_raw_values[JOY_AXIS_U] = (uint32_t)((int)value + 32768);
+    joy_raw_values[JOY_AXIS_X] = (uint32_t)((int)IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_LEFTX) + 32768);
+    joy_raw_values[JOY_AXIS_Y] = (uint32_t)((int)IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_LEFTY) + 32768);
+    joy_raw_values[JOY_AXIS_R] = (uint32_t)((int)IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_RIGHTX) + 32768);
+    joy_raw_values[JOY_AXIS_U] = (uint32_t)((int)IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_RIGHTY) + 32768);
 
     /* SDL3 exposes triggers as 0..32767 rather than centered axes. Keep them
      * neutral in the legacy six-axis map so advanced configurations do not
@@ -351,8 +592,22 @@ static void IN_UpdateGamepadAxes(void)
 
 static void IN_HandleGamepadRemoved(SDL_JoystickID instance_id)
 {
-    if (joy_gamepad != NULL && joy_instance_id == instance_id)
+    int i;
+
+    for (i = 0; i < joy_gamepad_count; i++)
+    {
+        if (SDL_GetGamepadID(joy_gamepads[i]) != instance_id)
+            continue;
+        SDL_CloseGamepad(joy_gamepads[i]);
+        joy_gamepads[i] = joy_gamepads[--joy_gamepad_count];
+        joy_gamepads[joy_gamepad_count] = NULL;
+        break;
+    }
+    // keys held through the pad that went away come up; the others press again on the next poll
+    if (joy_gamepad_count == 0)
         IN_CloseGamepad();
+    else
+        IN_ReleaseGamepadKeys();
 }
 
 static void IN_PumpEventsInternal(void)
@@ -582,8 +837,18 @@ static void IN_MouseMove(usercmd_t *cmd)
     if (g_sdl_window != NULL)
         SDL_GetRelativeMouseState(&fmx, &fmy);
 
-    mx = (int)fmx;
-    my = (int)fmy;
+    {
+        /* SDL3 reports fractional motion: what does not make a whole step yet is carried to the next frame
+           instead of dropped (slow touch, gyro and high resolution mice move less than a step per frame) */
+        static float carry_x;
+        static float carry_y;
+        fmx += carry_x;
+        fmy += carry_y;
+        mx = (int)fmx;
+        my = (int)fmy;
+        carry_x = fmx - (float)mx;
+        carry_y = fmy - (float)my;
+    }
 
     if (CIN_GCE_MouseMove(mx, my) == 1)
         return;
@@ -695,7 +960,6 @@ void IN_StartupJoystick(void)
     cvar_t *cv;
 
     joy_avail = false;
-    joy_gamepad = NULL;
 
     cv = Cvar_Get("in_initjoy", "1", CVAR_NOSET);
     if (!cv->value)
@@ -705,55 +969,137 @@ void IN_StartupJoystick(void)
         return;
 }
 
+static float IN_GamepadAxis(SDL_GamepadAxis axis)
+{
+    const float value = (float)IN_GamepadAxisRaw(axis) / 32767.0f;
+    return value < -1.0f ? -1.0f : (value > 1.0f ? 1.0f : value);
+}
+
+static bool IN_GamepadSlotDown(int slot)
+{
+    if (slot < JOY_MAPPED_BUTTONS)
+        return IN_GamepadButtonDown(joy_buttons[slot]);
+
+    switch (slot)
+    {
+    case JOY_SLOT_DPAD_UP:       return IN_GamepadButtonDown(SDL_GAMEPAD_BUTTON_DPAD_UP);
+    case JOY_SLOT_DPAD_RIGHT:    return IN_GamepadButtonDown(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+    case JOY_SLOT_DPAD_DOWN:     return IN_GamepadButtonDown(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+    case JOY_SLOT_DPAD_LEFT:     return IN_GamepadButtonDown(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+    case JOY_SLOT_LEFT_TRIGGER:  return IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > JOY_TRIGGER_PRESS;
+    case JOY_SLOT_RIGHT_TRIGGER: return IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > JOY_TRIGGER_PRESS;
+    default:
+        break;
+    }
+
+    // the left stick steps through the menus only
+    if (!IN_GamepadDrivesMenu())
+        return false;
+    switch (slot)
+    {
+    case JOY_SLOT_STICK_UP:    return IN_GamepadAxis(SDL_GAMEPAD_AXIS_LEFTY) < -JOY_STICK_MENU;
+    case JOY_SLOT_STICK_RIGHT: return IN_GamepadAxis(SDL_GAMEPAD_AXIS_LEFTX) > JOY_STICK_MENU;
+    case JOY_SLOT_STICK_DOWN:  return IN_GamepadAxis(SDL_GAMEPAD_AXIS_LEFTY) > JOY_STICK_MENU;
+    case JOY_SLOT_STICK_LEFT:  return IN_GamepadAxis(SDL_GAMEPAD_AXIS_LEFTX) < -JOY_STICK_MENU;
+    default:                   return false;
+    }
+}
+
 void IN_Commands(void)
 {
-    uint32_t buttonstate;
-    uint32_t povstate;
-    int i;
+    const unsigned now = IN_EventTime();
+    int slot;
 
-    if (in_joystick->value && joy_gamepad == NULL)
+    // the configs are read by now: the default commands of the gamepad's (and on Android the on-screen
+    // buttons') keys
+    if (!joy_default_binds_applied)
+    {
+        joy_default_binds_applied = true;
+#ifdef __ANDROID__
+        IN_ApplyAndroidDefaults();
+#else
+        IN_ApplyDefaultGamepadBinds(false);
+#endif
+    }
+
+    if (in_joystick->value && joy_gamepad_count == 0)
         IN_OpenFirstGamepad();
 
-    if (!joy_avail || joy_gamepad == NULL || !in_joystick->value)
+    if (!joy_avail || joy_gamepad_count == 0 || !in_joystick->value)
         return;
 
-    buttonstate = 0;
-    for (i = 0; i < JOY_MAPPED_BUTTONS; i++)
+    const bool menu = IN_GamepadDrivesMenu();
+    for (slot = 0; slot < JOY_SLOTS; slot++)
     {
-        if (SDL_GetGamepadButton(joy_gamepad, joy_buttons[i]))
-            buttonstate |= (1U << i);
-    }
+        const bool down = IN_GamepadSlotDown(slot);
 
-    for (i = 0; i < joy_numbuttons; i++)
-    {
-        if ((buttonstate & (1U << i)) && !(joy_oldbuttonstate & (1U << i)))
-            Key_Event((i < 4) ? (K_JOY1 + i) : (K_AUX1 + i), true, 0);
-        if (!(buttonstate & (1U << i)) && (joy_oldbuttonstate & (1U << i)))
-            Key_Event((i < 4) ? (K_JOY1 + i) : (K_AUX1 + i), false, 0);
-    }
-    joy_oldbuttonstate = buttonstate;
-
-    if (joy_haspov)
-    {
-        povstate = 0;
-        if (SDL_GetGamepadButton(joy_gamepad, SDL_GAMEPAD_BUTTON_DPAD_UP))
-            povstate |= 0x01;
-        if (SDL_GetGamepadButton(joy_gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT))
-            povstate |= 0x02;
-        if (SDL_GetGamepadButton(joy_gamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN))
-            povstate |= 0x04;
-        if (SDL_GetGamepadButton(joy_gamepad, SDL_GAMEPAD_BUTTON_DPAD_LEFT))
-            povstate |= 0x08;
-
-        for (i = 0; i < 4; i++)
+        if (down && !joy_sent_key[slot])
         {
-            if ((povstate & (1U << i)) && !(joy_oldpovstate & (1U << i)))
-                Key_Event(K_AUX29 + i, true, 0);
-            if (!(povstate & (1U << i)) && (joy_oldpovstate & (1U << i)))
-                Key_Event(K_AUX29 + i, false, 0);
+            const int key = menu ? IN_GamepadMenuKey(slot) : IN_GamepadGameKey(slot);
+            if (key)
+            {
+                Key_Event(key, true, now);
+                joy_sent_key[slot] = key;
+                joy_press_time[slot] = now;
+                joy_repeat_time[slot] = now;
+            }
         }
-        joy_oldpovstate = povstate;
+        else if (!down && joy_sent_key[slot])
+        {
+            Key_Event(joy_sent_key[slot], false, now);
+            joy_sent_key[slot] = 0;
+        }
+        else if (down && menu && IN_GamepadSlotRepeats(joy_sent_key[slot]) &&
+                 now - joy_press_time[slot] >= JOY_REPEAT_DELAY &&
+                 now - joy_repeat_time[slot] >= JOY_REPEAT_INTERVAL)
+        {
+            // a held arrow repeats like a held keyboard key
+            Key_Event(joy_sent_key[slot], true, now);
+            joy_repeat_time[slot] = now;
+        }
     }
+}
+
+// a stick axis past the dead zone, rescaled to 0..1 from there
+static float IN_GamepadStick(SDL_GamepadAxis axis)
+{
+    const float deadzone = (joy_deadzone != NULL) ? SDL_clamp(joy_deadzone->value, 0.0f, 0.9f) : 0.15f;
+    const float value = IN_GamepadAxis(axis);
+    const float magnitude = fabsf(value);
+
+    if (magnitude <= deadzone)
+        return 0.0f;
+    const float scaled = (magnitude - deadzone) / (1.0f - deadzone);
+    return value < 0.0f ? -scaled : scaled;
+}
+
+// left stick: move and strafe; right stick: turn and look up/down, finer near the middle
+static void IN_JoyMoveTwinStick(usercmd_t *cmd)
+{
+    float speed;
+    const float aspeed = cls.frametime;
+    const float moveScale = (joy_move_sensitivity != NULL) ? joy_move_sensitivity->value : 1.0f;
+    const float lookScale = (joy_look_sensitivity != NULL) ? joy_look_sensitivity->value : 1.0f;
+
+    if ((in_speed.state & 1) ^ (int)cl_run->value)
+        speed = 2.0f;
+    else
+        speed = 1.0f;
+
+    const float side = IN_GamepadStick(SDL_GAMEPAD_AXIS_LEFTX);
+    const float forward = -IN_GamepadStick(SDL_GAMEPAD_AXIS_LEFTY);
+    cmd->sidemove += side * moveScale * speed * cl_sidespeed->value;
+    cmd->forwardmove += forward * moveScale * speed * cl_forwardspeed->value;
+
+    float yaw = IN_GamepadStick(SDL_GAMEPAD_AXIS_RIGHTX);
+    float pitch = IN_GamepadStick(SDL_GAMEPAD_AXIS_RIGHTY);
+    yaw *= fabsf(yaw);
+    pitch *= fabsf(pitch);
+    if (joy_invert_y != NULL && joy_invert_y->value)
+        pitch = -pitch;
+
+    cl.viewangles.y -= yaw * lookScale * aspeed * cl_yawspeed->value;
+    cl.viewangles.x += pitch * lookScale * aspeed * cl_pitchspeed->value;
 }
 
 static void IN_JoyMove(usercmd_t *cmd)
@@ -769,8 +1115,18 @@ static void IN_JoyMove(usercmd_t *cmd)
         joy_advancedinit = true;
     }
 
-    if (!joy_avail || !joy_gamepad || !in_joystick->value)
+    if (!joy_avail || joy_gamepad_count == 0 || !in_joystick->value)
         return;
+
+    // the cinematic/menu states read the gamepad as keys (IN_Commands)
+    if (IN_GamepadDrivesMenu())
+        return;
+
+    if (joy_advanced->value == 0.0 && joy_twinstick != NULL && joy_twinstick->value)
+    {
+        IN_JoyMoveTwinStick(cmd);
+        return;
+    }
 
     IN_UpdateGamepadAxes();
 
@@ -852,7 +1208,18 @@ void IN_Init(void)
     m_filter = Cvar_Get("m_filter", "0", CVAR_ARCHIVE);
     in_mouse = Cvar_Get("in_mouse", "1", CVAR_ARCHIVE);
 
+#ifdef __ANDROID__
+    // a gamepad works as soon as it is connected
+    in_joystick = Cvar_Get("in_joystick", "1", CVAR_ARCHIVE);
+    joy_twinstick = Cvar_Get("joy_twinstick", "1", CVAR_ARCHIVE);
+#else
     in_joystick = Cvar_Get("in_joystick", "0", CVAR_ARCHIVE);
+    joy_twinstick = Cvar_Get("joy_twinstick", "0", CVAR_ARCHIVE);
+#endif
+    joy_deadzone = Cvar_Get("joy_deadzone", "0.15", CVAR_ARCHIVE);
+    joy_look_sensitivity = Cvar_Get("joy_look_sensitivity", "1.5", CVAR_ARCHIVE);
+    joy_move_sensitivity = Cvar_Get("joy_move_sensitivity", "1", CVAR_ARCHIVE);
+    joy_invert_y = Cvar_Get("joy_invert_y", "0", CVAR_ARCHIVE);
     joy_name = Cvar_Get("joy_name", "joystick", 0);
     joy_advanced = Cvar_Get("joy_advanced", "0", 0);
     joy_advaxisx = Cvar_Get("joy_advaxisx", "0", 0);
@@ -885,6 +1252,19 @@ void IN_Init(void)
         mouseinitialized = false;
         return;
     }
+
+#ifdef __ANDROID__
+    // the launcher's gamecontrollerdb.txt: mappings for pads Android reports without a layout SDL knows
+    {
+        const char *controllerDB = DK_Android_GetControllerDBPath();
+        if (controllerDB && controllerDB[0])
+        {
+            const int added = SDL_AddGamepadMappingsFromFile(controllerDB);
+            if (added >= 0)
+                Com_DPrintf("SDL3 input: %d gamepad mappings from %s\n", added, controllerDB);
+        }
+    }
+#endif
 
     /* FPS input must never leave a hardware/Windows cursor visible while
        relative mouse mode is active. */

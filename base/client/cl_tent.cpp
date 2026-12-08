@@ -3381,7 +3381,7 @@ void ProcessCEnt(short entindex, const centity_t* ent, trackParamData_t *trackDa
 	trace_t trace;
 	CVector vTraceEnd;
 	vTraceEnd = end + ( end - start );
-    trace = CL_TraceLine(s-2*temp, vTraceEnd, tracker->src_index, MASK_DEADSOLID);
+    trace = CL_TraceLine(DK_LVALUE(s-2*temp), vTraceEnd, tracker->src_index, MASK_DEADSOLID);
 
     VectorToAngles(trace.plane.normal, ang);
     if(trace.ent && (trace.ent == (struct edict_s *)0x00000001) && !(trace.surface->flags & SURF_SKY))//(trace.surface && !(trace.surface->flags & SURF_SKY) && (trace.surface->name[0] != NULL))
@@ -4339,7 +4339,7 @@ void TrackEntRFX_NovaLaser(trackParamData_t *trackData)
 	fwd.Normalize();
 	CVector vTraceEnd;
 	vTraceEnd = end + ( end - start );
-    trace = CL_TraceLine(start-2*fwd, vTraceEnd, tracker->src_index, MASK_DEADSOLID);
+    trace = CL_TraceLine(DK_LVALUE(start-2*fwd), vTraceEnd, tracker->src_index, MASK_DEADSOLID);
 	end = trace.endpos;
 
     VectorToAngles(trace.plane.normal, trackData->angles);
@@ -4529,7 +4529,7 @@ void TrackEntRFX_Default(trackParamData_t *trackData)
         vecBobOffset = cl.refdef.viewangles;
         vecBobOffset.AngleToVectors(vecForward, vecRight, vecUp);
         vecBobOffset = vecRight * fDistX;
-        VectorMA(vecBobOffset, -vecUp, fDistY, vecBobOffset);
+        VectorMA(vecBobOffset, DK_LVALUE(-vecUp), fDistY, vecBobOffset);
         ent->origin += vecBobOffset;
         track->lerp_origin = ent->origin;   
 /*        if(cSmoke)
@@ -6396,7 +6396,7 @@ void CL_SpawnTravelingSpark(explosion_t *ex,short startNode,short endNode)
     ex->scale_factor=cl.time + vec.Length()/EXP_TS_VELOCITY * 1000;
     p->die_time=ex->scale_factor;
 
-    CL_ParticleEffect_Complex (p->org, CVector(0,0,0), CVector(1.0f, 1.0f, 1.0f), 3, PARTICLE_BLUE_SPARKS);
+    CL_ParticleEffect_Complex (p->org, DK_LVALUE(CVector(0,0,0)), CVector(1.0f, 1.0f, 1.0f), 3, PARTICLE_BLUE_SPARKS);
 }
 
 /*

@@ -12646,7 +12646,7 @@ int SIDEKICK_AttackOwnerFacingEnemy(userEntity_t* self)
 			tr = gstate->TraceLine_q2(Start, Destination, hook->owner, MASK_SHOT);
 			// NSS[2/4/00]:if we have hit something considered to be a monster solid and it thinks then kill it!
 
-			SIDEKICK_Drop_Markers((Start + (Dir * (800 * tr.fraction))), 1.0f);
+			SIDEKICK_Drop_Markers(DK_LVALUE((Start + (Dir * (800 * tr.fraction)))), 1.0f);
 			if (tr.fraction < 1.0f && (tr.ent->flags & FL_MONSTER))
 			{
 				self->enemy = tr.ent;
@@ -16306,7 +16306,7 @@ int SIDEKICK_HandleAmbients(userEntity_t* self)
 
 	int nNumAmbients = 0;
 	TASKTYPE aAmbientTasks[MAX_NUMBER_AMBIENTS];
-	for (int i = 0; i < MAX_NUMBER_AMBIENTS; i++)
+	int i = 0; for (; i < MAX_NUMBER_AMBIENTS; i++)
 	{
 		if (gstate->time > pNextAmbientTimes[i] &&
 			rnd() < aAmbientInfo[i].fRandomFactor)

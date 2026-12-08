@@ -319,7 +319,7 @@ void ballistaThink(userEntity_t *self)
 				// do a short trace to see if there's another ent in the way
 				AngleToVectors(self->s.angles,forward);
 				trace_t tr;
-                tr = gstate->TraceLine_q2(self->s.origin, self->s.origin + 40*forward, skewered->ent, MASK_SHOT);
+                tr = gstate->TraceLine_q2(self->s.origin, DK_LVALUE(self->s.origin + 40*forward), skewered->ent, MASK_SHOT);
 				if ( tr.ent && tr.ent->takedamage)
 				{
 					removeBallista(self,true,zero_vector);

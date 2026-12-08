@@ -687,7 +687,7 @@ userEntity_t* weapon_spawn_projectile(userEntity_t* self, CVector& org, float xy
 	vel.AngleToVectors(forward, right, up);
 
 	// set origin - offset from self->s.origin, with calculation for handedness
-	origin = self->s.origin + weaponHandVector(self, forward * org.y, right * org.x);
+	origin = self->s.origin + weaponHandVector(self, DK_LVALUE(forward * org.y), DK_LVALUE(right * org.x));
 	origin.z += org.z;
 	ent->s.origin = origin;
 
@@ -3915,7 +3915,7 @@ void shotShell(userEntity_t* entPlayer, weaponInfo_t* pWeaponInfo, int nShellMod
 	vecDir.AngleToVectors(vecForward, vecRight, vecUp);
 
 	// make the shells appear just in front and to the right of the player
-	entShell->s.origin = entPlayer->s.origin + weaponHandVector(entPlayer, vecForward * offset.x, vecRight * offset.y);
+	entShell->s.origin = entPlayer->s.origin + weaponHandVector(entPlayer, DK_LVALUE(vecForward * offset.x), DK_LVALUE(vecRight * offset.y));
 	entShell->s.origin.z += offset.z;//z_offset;
 
 	// now apply velocity to the right of the player

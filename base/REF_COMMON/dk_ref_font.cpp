@@ -206,7 +206,7 @@ int FontNumCharsInWidth(const char *string, void *vfont, int allowed_pixel_width
     dk_font *font = (dk_font *)vfont;
 
     //first get to the starting character in the string.
-    for (int32 pos = 0; pos < start_pos; pos++) {
+    int32 pos = 0; for (; pos < start_pos; pos++) {
         //make sure the string hasn't ended.
         if (string[pos] == '\0') return 0;
     }

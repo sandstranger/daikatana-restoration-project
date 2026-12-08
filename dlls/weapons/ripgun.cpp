@@ -372,7 +372,7 @@ void ripgun_shootSlug(userEntity_t *self)
     }
     angle.AngleToVectors(forward,right,up);
 
-    start=self->s.origin+weaponHandVector(self,forward*10,right*3)+CVector(0,0,20);
+    start=self->s.origin+weaponHandVector(self,DK_LVALUE(forward*10),DK_LVALUE(right*3))+CVector(0,0,20);
     newstart=start+ofs;
 
 	if (tr.ent)
@@ -381,7 +381,7 @@ void ripgun_shootSlug(userEntity_t *self)
 		end=newstart+forward*winfo->range;
 
     // using auto-aim entity?
-    tr = weaponTraceShot(self, weaponHandVector(self,forward*10,right*3)+CVector(0,0,20), 0);
+    tr = weaponTraceShot(self, DK_LVALUE(weaponHandVector(self,DK_LVALUE(forward*10),DK_LVALUE(right*3))+CVector(0,0,20)), 0);
 
 	if ( tr.ent && (tr.fraction != 1) )
     {
@@ -415,7 +415,7 @@ void ripgun_shootSlug(userEntity_t *self)
     }
 
     // show tracer
-    vec=start+weaponHandVector(self,-forward,right*4)-CVector(0,0,2);
+    vec=start+weaponHandVector(self,DK_LVALUE(-forward),DK_LVALUE(right*4))-CVector(0,0,2);
 	clientSmoke(vec,.01,5,1,4);
 	
 	if (weapon && ((rand() & 0x04) == 0x04))

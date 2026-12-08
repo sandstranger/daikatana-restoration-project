@@ -199,10 +199,10 @@ void PM_StepSlideMove_ (void)
 			break;
 		}
 #else
-		for (int i=0 ; i<numplanes ; i++)
+		int i=0; for (; i<numplanes ; i++)
 		{
 			PM_ClipVelocity (pml.velocity, planes[i], pml.velocity, 1.01);
-			for (int j=0 ; j<numplanes ; j++)
+			int j=0; for (; j<numplanes ; j++)
 				if (j != i)
 				{
 					if (DotProduct (pml.velocity, planes[j]) < 0)

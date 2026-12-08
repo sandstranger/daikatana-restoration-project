@@ -265,9 +265,9 @@ typedef struct
 {
 	char* name;
 	int	minimize, maximize;
-} mode_t;
+} glmode_t;
 
-mode_t modes[] = {
+glmode_t modes[] = {
 	{"GL_NEAREST", GL_NEAREST, GL_NEAREST},
 	{"GL_LINEAR", GL_LINEAR, GL_LINEAR},
 	{"GL_NEAREST_MIPMAP_NEAREST", GL_NEAREST_MIPMAP_NEAREST, GL_NEAREST},

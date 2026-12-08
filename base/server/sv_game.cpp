@@ -254,7 +254,7 @@ void PF_Configstring (int index, char *val)
 		MSG_WriteChar (&sv.multicast, svc_configstring);
 		MSG_WriteShort (&sv.multicast, index);
 		MSG_WriteString (&sv.multicast, val);
-		SV_Multicast (CVector(0,0,0), MULTICAST_ALL_R);
+		SV_Multicast (DK_LVALUE(CVector(0,0,0)), MULTICAST_ALL_R);
 	}
 }
 void PF_WriteChar (int c) {MSG_WriteChar (&sv.multicast, c);}

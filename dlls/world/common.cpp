@@ -289,7 +289,7 @@ void com_SpawnEarthQuake( userEntity_t *self, float fRadius, float fScale, float
         {
 			if( fDamage != 0.0 )
 			{
-	            com->Damage( ent, self, self, self->s.origin, CVector( 0, 0, 0 ), ( fDamage * 0.1 ) * fIntensityScale, DAMAGE_NO_BLOOD );
+	            com->Damage( ent, self, self, self->s.origin, DK_LVALUE(CVector( 0, 0, 0 )), ( fDamage * 0.1 ) * fIntensityScale, DAMAGE_NO_BLOOD );
 			}
 			vKick.Set( ( crand() * 0.08 ), ( crand() * 0.08 ), ( crand() * 0.08 ) );
 			vKick = -vKick;

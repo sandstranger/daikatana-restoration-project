@@ -686,14 +686,14 @@ void SplineDirection(CVector &before, CVector &loc, CVector &after, CVector &dir
 
     //get the direction from loc to after.
     //check if we have to wrap after.
-    (wrap == true) ? ComputeEndAngleWrap(loc, after, wrapped) : wrapped = after;
+    if (wrap == true) ComputeEndAngleWrap(loc, after, wrapped); else wrapped = after;
     CVector out;
     out = wrapped - loc;
     out.Normalize();
 
     //get the direction from before to loc.
     //check if we have to wrap loc.
-    (wrap == true) ? ComputeEndAngleWrap(before, loc, wrapped) : wrapped = loc;
+    if (wrap == true) ComputeEndAngleWrap(before, loc, wrapped); else wrapped = loc;
     CVector in;
     in = wrapped - before;
     in.Normalize();
@@ -708,7 +708,7 @@ void SplineStartDir(CVector &loc, CVector &after, CVector &after_dir, CVector &d
 
     //get the direction from loc to after.
     //check if we need to wrap after.
-    (wrap == true) ? ComputeEndAngleWrap(loc, after, wrapped) : wrapped = after;
+    if (wrap == true) ComputeEndAngleWrap(loc, after, wrapped); else wrapped = after;
     CVector out;
     out = wrapped - loc;
     out.Normalize();
@@ -723,7 +723,7 @@ void SplineEndDir(CVector &before, CVector &loc, CVector &before_dir, CVector &d
 
     //get direction from before to loc.
     //check if we need to wrap loc.
-    (wrap == true) ? ComputeEndAngleWrap(before, loc, wrapped) : wrapped = loc;
+    if (wrap == true) ComputeEndAngleWrap(before, loc, wrapped); else wrapped = loc;
     CVector in;
     in = wrapped - before;
     in.Normalize();
@@ -841,7 +841,7 @@ void CSplineSequenceComponent::ComputeSplines(int num_positions, const CVector *
     //dont allocate a velocity array.
 
     //intialize data for each point
-    for (int i = 0; i < num_points; i++) {
+    int i = 0; for (; i < num_points; i++) {
         //set the point.
         points[i] = positions[i];
 
@@ -1090,7 +1090,7 @@ void CSplineSequenceComponent::operator=(const CSplineSequenceComponent &other) 
         splines = new CPointSpline *[num_points - 1];
     }
 
-    for (int i = 0; i < num_points; i++) {
+    int i = 0; for (; i < num_points; i++) {
         points[i] = other.points[i];
         velocity_norm[i] = other.velocity_norm[i];
         velocity[i] = other.velocity[i];
@@ -1154,7 +1154,7 @@ void CSplineSequenceComponent::Add(const CVector &p,
     CPointSpline **newsplines = new CPointSpline *[num_points];
 
     //copy the existing data over.
-    for (int i = 0; i < num_points; i++) {
+    int i = 0; for (; i < num_points; i++) {
         newpoints[i] = points[i];
         newvelocity_norm[i] = velocity_norm[i];
         newvelocity[i] = velocity[i];
@@ -1208,7 +1208,7 @@ void CSplineSequenceComponent::Insert(const int index, const CVector &p,
     CPointSpline **newsplines = new CPointSpline *[num_points];
 
     //copy the existing data over.
-    for (int i = 0; i < index; i++) {
+    int i = 0; for (; i < index; i++) {
         newpoints[i] = points[i];
         newvelocity_norm[i] = velocity_norm[i];
         newvelocity[i] = velocity[i];
@@ -1268,14 +1268,14 @@ void CSplineSequenceComponent::Delete(int index) {
     float *newvelocity = (float*)memmgr.X_Malloc(sizeof(float)*(num_points-1),MEM_TAG_MISC);
 
     //copy items before the index we are removing.
-    for (int dest = 0; dest < index; dest++) {
+    int dest = 0; for (; dest < index; dest++) {
         newpoints[dest] = points[dest];
         newvelocity_norm[dest] = velocity_norm[dest];
         newvelocity[dest] = velocity[dest];
     }
 
     //copy items after the index we are removing.
-    for (int i = index + 1; i < num_points; i++, dest++) {
+    int i = index + 1; for (; i < num_points; i++, dest++) {
         newpoints[dest] = points[i];
         newvelocity_norm[dest] = velocity_norm[i];
         newvelocity[dest] = velocity[i];
@@ -1357,7 +1357,7 @@ void CSplineSequenceComponent::ComputeSplines(const array_obj<CSplineSequenceSeg
 
     if (num_points == 2) {
         //check if we should wrap.
-        (wrap == true) ? ComputeEndAngleWrap(points[0], points[1], wrapped_end) : wrapped_end = points[1];
+        if (wrap == true) ComputeEndAngleWrap(points[0], points[1], wrapped_end); else wrapped_end = points[1];
 
         //compute the position spline velocities.
         line = wrapped_end - points[0];
@@ -1384,8 +1384,8 @@ void CSplineSequenceComponent::ComputeSplines(const array_obj<CSplineSequenceSeg
         SplineEndDir(points[1], points[2], velocity_norm[1], velocity_norm[2], wrap);
 
         //check if we need to wrap
-        (wrap == true) ? ComputeEndAngleWrap(points[0], points[1], wrapped_end) : wrapped_end = points[1];
-        (wrap == true) ? ComputeEndAngleWrap(points[1], points[2], wrapped_end2) : wrapped_end2 = points[2];
+        if (wrap == true) ComputeEndAngleWrap(points[0], points[1], wrapped_end); else wrapped_end = points[1];
+        if (wrap == true) ComputeEndAngleWrap(points[1], points[2], wrapped_end2); else wrapped_end2 = points[2];
 
         //get the velocities for the points.
         line = wrapped_end - points[0];
@@ -1415,8 +1415,8 @@ void CSplineSequenceComponent::ComputeSplines(const array_obj<CSplineSequenceSeg
     float *segment_len = (float*)memmgr.X_Malloc(sizeof(float)*(num_points-1),MEM_TAG_MISC);
 
     //get all of the wrapped ends.
-    for (int i = 0; i < num_points - 1; i++) {
-        (wrap == true) ? ComputeEndAngleWrap(points[i], points[i + 1], wrapped_ends[i]) : wrapped_ends[i] = points[i + 1];
+    int i = 0; for (; i < num_points - 1; i++) {
+        if (wrap == true) ComputeEndAngleWrap(points[i], points[i + 1], wrapped_ends[i]); else wrapped_ends[i] = points[i + 1];
     }
 
     //get all the lengths of the segments.

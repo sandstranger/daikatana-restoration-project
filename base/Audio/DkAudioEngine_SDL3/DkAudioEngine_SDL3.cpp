@@ -18,6 +18,10 @@
 #include <mfreadwrite.h>
 #include <mferror.h>
 #define DK_AUDIO_DLL_EXPORT __declspec(dllexport)
+#elif defined(__ANDROID__)
+// android/include/windows.h: min/max and the CRT names this file uses with windows.h on Win64
+#include <windows.h>
+#define DK_AUDIO_DLL_EXPORT __declspec(dllexport)
 #else
 #define DK_AUDIO_DLL_EXPORT
 #endif
@@ -121,7 +125,7 @@ static bool SDL_HasExtension(const char* name, const char* ext)
     const char* dot = std::strrchr(name, '.');
     if (!dot)
         return false;
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__ANDROID__)
     return _stricmp(dot, ext) == 0;
 #else
     return std::strcmp(dot, ext) == 0;
@@ -275,7 +279,24 @@ static MIX_Audio* SDL_LoadAudioPathWithDecoder(const char* display_name,
     if (!g_mixer || !physical_path || !physical_path[0])
         return nullptr;
 
+#if defined(__ANDROID__)
+    /* SDL opens a relative path from the APK's assets on Android. The game's folder is the working directory,
+       and the names there can differ in case from the game's own spelling. */
+    char resolved[1024];
+    char absolute[2048];
+    const char* found = dk_resolve_path(physical_path, resolved, sizeof(resolved));
+    if (found[0] != '/')
+    {
+        char cwd[1024];
+        if (!getcwd(cwd, sizeof(cwd)))
+            return nullptr;
+        std::snprintf(absolute, sizeof(absolute), "%s/%s", cwd, found);
+        found = absolute;
+    }
+    SDL_IOStream* io = SDL_IOFromFile(found, "rb");
+#else
     SDL_IOStream* io = SDL_IOFromFile(physical_path, "rb");
+#endif
     if (!io)
         return nullptr;
 

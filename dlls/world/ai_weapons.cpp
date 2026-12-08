@@ -2931,7 +2931,7 @@ void laser_touch( userEntity_t *self, userEntity_t *other, cplane_t *plane, csur
         gstate->WriteByte(100);
         gstate->WritePosition(self->s.origin);
         gstate->WriteDir(normal);
-        gstate->WriteDir(CVector(0.5f, 0.5f, 1.0f));
+        gstate->WriteDir(DK_LVALUE(CVector(0.5f, 0.5f, 1.0f)));
         gstate->MultiCast(self->s.origin,MULTICAST_PVS);
 
 		gstate->StartEntitySound(self, CHAN_AUTO, gstate->SoundIndex("global/we_zapb.wav"), 
@@ -3104,7 +3104,7 @@ void deathlaser_touch( userEntity_t *self, userEntity_t *other, cplane_t *plane,
 
     gstate->WritePosition(N_Origin);
     gstate->WriteDir(normal);
-    gstate->WriteDir(CVector(0.9f, 0.6f, 0.1f));
+    gstate->WriteDir(DK_LVALUE(CVector(0.9f, 0.6f, 0.1f)));
     gstate->MultiCast(self->s.origin,MULTICAST_PVS);
 
 	// play touch sound
@@ -5850,7 +5850,7 @@ void wyndraxWispThink(userEntity_t *self)
             userEntity_t *dummy;
 
             // find empty dummy ent
-            for ( int i=0; i<WYNDRAX_MAX_DUMMY; i++ )
+            int i=0; for (; i<WYNDRAX_MAX_DUMMY; i++ )
                 if ( !hook->dummyList[i].inuse )
                     break;
 
@@ -6060,7 +6060,7 @@ userEntity_t *spawnZap(userEntity_t *owner,CVector src, userEntity_t *dst, CVect
 	AI_Dprintf("Lightning alive\n");
     // find an open slot in wyndrax hook
     // (it's filled in at bottom of func)
-    for ( int i=0; i<WYNDRAX_MAX_LIGHTNING; i++ )
+    int i=0; for (; i<WYNDRAX_MAX_LIGHTNING; i++ )
         if ( !whook->lightningList[i] )
             break;
 	

@@ -44,25 +44,25 @@ public:
 
 attack_info spray_attack[] =
 {
-	attack_info( 8,CVector( 17.30,27.28,11.96)),
-	attack_info(10,CVector( 12.44,29.27,14.44)),
-	attack_info(12,CVector(  6.15,30.87,16.48)),
-	attack_info(14,CVector(  0.15,31.36,18.29)),
-	attack_info(16,CVector( -5.34,30.82,19.59)),
-	attack_info(18,CVector( -8.84,29.94,19.62)),
-	attack_info(20,CVector(-11.23,29.48,17.42)),
-	attack_info(22,CVector(-11.39,29.53,13.50)),
+	attack_info( 8,DK_LVALUE(CVector( 17.30,27.28,11.96))),
+	attack_info(10,DK_LVALUE(CVector( 12.44,29.27,14.44))),
+	attack_info(12,DK_LVALUE(CVector(  6.15,30.87,16.48))),
+	attack_info(14,DK_LVALUE(CVector(  0.15,31.36,18.29))),
+	attack_info(16,DK_LVALUE(CVector( -5.34,30.82,19.59))),
+	attack_info(18,DK_LVALUE(CVector( -8.84,29.94,19.62))),
+	attack_info(20,DK_LVALUE(CVector(-11.23,29.48,17.42))),
+	attack_info(22,DK_LVALUE(CVector(-11.39,29.53,13.50))),
 };
 
 int num_attacks = sizeof(spray_attack) / sizeof(attack_info);
 
 attack_info bambc[] =
 {
-	attack_info( 0,CVector(  9.16,32.68, 9.67)),
-	attack_info( 2,CVector( 10.59,34.30,10.29)),
-	attack_info( 4,CVector(  9.38,33.97,10.75)),
-	attack_info( 6,CVector(  9.94,34.60,10.54)),
-	attack_info( 8,CVector( 10.34,34.20,10.59)),
+	attack_info( 0,DK_LVALUE(CVector(  9.16,32.68, 9.67))),
+	attack_info( 2,DK_LVALUE(CVector( 10.59,34.30,10.29))),
+	attack_info( 4,DK_LVALUE(CVector(  9.38,33.97,10.75))),
+	attack_info( 6,DK_LVALUE(CVector(  9.94,34.60,10.54))),
+	attack_info( 8,DK_LVALUE(CVector( 10.34,34.20,10.59))),
 };
 static int nNumAttacks_bambc = sizeof(bambc) / sizeof(attack_info);
 

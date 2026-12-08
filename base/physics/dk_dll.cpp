@@ -322,6 +322,20 @@ static void DLL_CommandLine (void)
 
 static void DLL_LoadDir (char *netpath, unsigned long flags)
 {
+#ifdef __ANDROID__
+	// The DLLs are libraries of the APK, not files of the game's dlls folder: the ones the retail game has
+	// there besides physics.dll and world.dll (loaded first by DLL_LoadWorld). gce.dll, the cinematic
+	// editor, never shipped.
+	static const char *android_dlls[] = { "weapons.dll" };
+	char android_path [MAX_OSPATH];
+
+	for (int i = 0; i < (int)(sizeof(android_dlls) / sizeof(android_dlls[0])); i++)
+	{
+		Com_sprintf(android_path, sizeof(android_path), "%s/%s", netpath, android_dlls[i]);
+		DLL_LoadPath(android_path, flags);
+	}
+	return;
+#endif
 	HANDLE           dirHandle;
 	WIN32_FIND_DATA  findData;
 	int              found = 1;

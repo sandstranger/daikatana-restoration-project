@@ -4,14 +4,14 @@
 #pragma warning(disable : 4136)     // X86
 #pragma warning(disable : 4051)     // ALPHA
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__ANDROID__)
 #  include <windows.h>
 #endif
 
 #include <stdio.h>
 
-#include <gl\gl.h>
-#include <gl\glu.h>
+#include <gl/gl.h>
+#include <gl/glu.h>
 #include <math.h>
 #include "collect.h"
 

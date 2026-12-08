@@ -256,7 +256,7 @@ void    glock_use (userInventory_s *ptr, userEntity_t *self)
 	weaponMuzzleFlash(	self,self,winfo,FLASH_GLOCK);
 
     vecMuzzle.Set(winfo->fWeaponOffsetX1, winfo->fWeaponOffsetY1, winfo->fWeaponOffsetZ1);
-    shotShell(self, winfo, MDL_SHELL, SND_SHELL, 3, 1.0, CVector(12,5,45) );
+    shotShell(self, winfo, MDL_SHELL, SND_SHELL, 3, 1.0, DK_LVALUE(CVector(12,5,45)) );
     tr = weaponTraceShot(self, vecMuzzle, 0);
     vecMuzzle += self->s.origin;
     vecDir = tr.endpos - vecMuzzle;

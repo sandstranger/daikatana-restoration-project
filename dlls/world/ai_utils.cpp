@@ -2078,7 +2078,7 @@ void AI_DoSpawnName( userEntity_t *self )
 // ----------------------------------------------------------------------------
 void AI_Suicide( userEntity_t *self, int damage )
 {
-	com->Damage( self, self, self, CVector(0, 0, 0), CVector(0, 0, 0), damage, DAMAGE_NONE );
+	com->Damage( self, self, self, DK_LVALUE(CVector(0, 0, 0)), DK_LVALUE(CVector(0, 0, 0)), damage, DAMAGE_NONE );
 }
 
 // ----------------------------------------------------------------------------

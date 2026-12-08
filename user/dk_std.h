@@ -8,6 +8,10 @@
 
 #if !_MSC_VER
 
+// Android: the Win32 CRT names come with their Win32 sizes from android/include/dk_android_compat.h
+// (_MAX_FNAME 256 everywhere: the structures holding such buffers are shared between files)
+#if !defined(__ANDROID__)
+
 #include "limits.h"
 
 #define _MAX_FNAME	PATH_MAX
@@ -22,6 +26,8 @@ int _strnicmp (const char *s, const char *t, int n);
 
 void _splitpath (char *path, char *dev, char *dir, char *name, char *ext);
 #define splitpath _splitpath
+
+#endif // !__ANDROID__
 
 template <class T> T __min (T a, T b)
 {

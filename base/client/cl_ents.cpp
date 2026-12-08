@@ -2728,7 +2728,7 @@ void CL_AddWeaponBob(entity_t *ent, centity_t *cent)
     vecBobOffset = cl.refdef.viewangles;
     vecBobOffset.AngleToVectors(vecForward, vecRight, vecUp);
     vecBobOffset = vecRight * fDistX;
-    VectorMA(vecBobOffset, -vecUp, fDistY, vecBobOffset);
+    VectorMA(vecBobOffset, DK_LVALUE(-vecUp), fDistY, vecBobOffset);
     ent->origin += vecBobOffset;
 }
 

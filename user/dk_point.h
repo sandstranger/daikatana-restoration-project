@@ -20,6 +20,13 @@
 #endif
 
 // Logic[5/24/99]: portability, \'s are bad in some environments (gcc)
+// MSVC 6 bound a temporary (CVector(...), a + b) to a non-const "CVector &" parameter for the rest of the full
+// expression; standard C++ does not. DK_LVALUE(temporary) is that object as an lvalue, alive just as long.
+#if defined(__cplusplus) && !defined(DK_LVALUE_DEFINED)
+#define DK_LVALUE_DEFINED
+template <typename T> static inline T &DK_LVALUE(T &&value) { return value; }
+#endif
+
 #define VectorDistance2( v1, v2 ) ( ( ( v2 ).x - ( v1 ).x ) * ( ( v2 ).x - ( v1 ).x ) + ( ( v2 ).y - ( v1 ).y ) * ( ( v2 ).y - ( v1 ).y ) + ( ( v2 ).z - ( v1 ).z ) * ( ( v2 ).z - ( v1 ).z ))
 #define VectorDistance(v1, v2) (sqrt( (((v2).x - (v1).x) * ((v2).x - (v1).x)) + (((v2).y - (v1).y) * ((v2).y - (v1).y)) + (((v2).z - (v1).z) * ((v2).z - (v1).z)) ) )
 #define VectorXYDistance(v1, v2) (sqrt( (((v2).x - (v1).x) * ((v2).x - (v1).x)) + (((v2).y - (v1).y) * ((v2).y - (v1).y)) )	)

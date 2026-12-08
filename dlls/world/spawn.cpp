@@ -10,7 +10,7 @@
 // Logic[5/25/99]: #include <windows.h>
 #include "dk_system.h"
 
-#ifndef WIN32
+#if !defined(WIN32) && !defined(__ANDROID__)
 #include <dlfcn.h>
 #endif
 
@@ -115,7 +115,7 @@ int SPAWN_FindNearSpawnPoint( userEntity_t *self, CVector &spawnPoint )
 void SPAWN_CallInitFunction( userEntity_t *self, const char *szAIClassName )
 {
 	HMODULE hModule;
-#ifdef WIN32
+#if defined(WIN32) || defined(__ANDROID__)
     hModule = GetModuleHandle( "world.dll" );
 	if ( hModule )
 	{
@@ -132,7 +132,7 @@ void SPAWN_CallInitFunction( userEntity_t *self, const char *szAIClassName )
 			pAIFunc( self );
 		}
 	}
-#ifndef WIN32
+#if !defined(WIN32) && !defined(__ANDROID__)
     dlclose("word.so");
 #endif
 //NSS[11/3/99]: This should be done INSIDE of the initialization function for the monster being spawned.

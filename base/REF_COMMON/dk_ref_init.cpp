@@ -14,6 +14,12 @@ refexport_t	re;
 refimport_t	ri;
 memory_import_t memmgr;
 
+#if !defined(_WIN32)
+// The game looks GetRefAPI up by name (GetProcAddress/dlsym). ref_gl.def exported it by that name on Windows;
+// elsewhere it needs C linkage to keep the name.
+extern "C" refexport_t GetRefAPI (refimport_t rimp );
+#endif
+
 refexport_t GetRefAPI (refimport_t rimp )
 {
 	ri = rimp;

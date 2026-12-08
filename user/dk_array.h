@@ -252,7 +252,7 @@ void array<C>::Remove(int index) {
     C **newarray = new C *[num - 1];
 
     //copy the items before the index
-    for (int i = 0; i < index; i++) {
+    int i = 0; for (; i < index; i++) {
         newarray[i] = items[i];
     }
 
@@ -566,7 +566,7 @@ void array_obj<C>::Insert(const C &item, int position) {
     C *newitems = new C[num + 1];
 
     //copy over the items.
-    for (int i = 0; i < position; i++) {
+    int i = 0; for (; i < position; i++) {
         newitems[i] = items[i];
     }
 
@@ -596,7 +596,7 @@ void array_obj<C>::Remove(int index) {
     C *newitems = new C[num - 1];
 
     //copy the items before the index we are removing.
-    for (int i = 0; i < index; i++) {
+    int i = 0; for (; i < index; i++) {
         newitems[i] = items[i];
     }
 

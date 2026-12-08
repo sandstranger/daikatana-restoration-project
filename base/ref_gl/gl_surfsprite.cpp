@@ -280,7 +280,7 @@ void GetPolyCenter( glpoly_t *pPoly, CVector& vCenter )
 {
 	vCenter.Zero();
 
-	for( int i = 0; i < pPoly->numverts; i++ )
+	int i = 0; for (; i < pPoly->numverts; i++ )
 	{
 		vCenter += pPoly->verts[i];
 	}
@@ -430,7 +430,7 @@ void R_SurfaceSpriteAdd( CVector& vOrigin, CVector& vEntOrigin, CVector& vEntAng
 		return;
 	}
 
-	for( int i = 0; i < MAX_HIT_SURFACES; i++ )
+	int i = 0; for (; i < MAX_HIT_SURFACES; i++ )
 	{
 		hitSurfaces[i] = NULL;
 	}

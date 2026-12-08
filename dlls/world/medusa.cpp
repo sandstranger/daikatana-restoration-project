@@ -712,7 +712,7 @@ void medusa_stone_enemy( userEntity_t *self, userEntity_t *enemy )
 	enemy->s.alpha = 0.70;
 
 	// freeze damage the enemy to death
-	com->Damage( enemy, self, self, CVector(0, 0, 0), CVector(0, 0, 0),
+	com->Damage( enemy, self, self, DK_LVALUE(CVector(0, 0, 0)), DK_LVALUE(CVector(0, 0, 0)),
 	            100000, DAMAGE_FREEZE | DAMAGE_NO_BLOOD);
 	
 	if(gstate->damage_inflicted)

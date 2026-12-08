@@ -399,7 +399,7 @@ static char * skill_pics[NUM_NEWGAME_BUTTONS] =
 // SCG[12/1/99]: ==============================================================================================
 
 //cek[12-14-99] check visibility of the radio button then run func if it is.
-#define FLAG_RADIO_FUNC(radio,func)			(flag_control_array.ControlVisible(& radio) ? (radio.func) : (false))
+#define FLAG_RADIO_FUNC(radio,func)			(flag_control_array.ControlVisible(& radio) ? (radio.func) : decltype(radio.func)())
 
 #define	VALID_GAME_MODE(mode)				( (mode > 0) && (mode < 5) )
 char *flag_cvars[][5] =
@@ -553,7 +553,8 @@ static cvar_t *dm_fixed_fov = NULL;
 static cvar_t *dm_teamplay = NULL;
 static cvar_t *dm_friendly_fire = NULL;
 static cvar_t *dm_fast_switch = NULL;
-static cvar_t *dm_footsteps = NULL;
+// dm_footsteps: the client's cvar (client.h). It was redeclared static here, which only MSVC accepts; both
+// pointers come from Cvar_Get("dm_footsteps") and are the same cvar anyway.
 static cvar_t *dm_allow_hook = NULL;
 static cvar_t *dm_shotshells = NULL;
 static cvar_t *dm_levellimit = NULL;
@@ -986,7 +987,7 @@ CMenuSubMultiplayer::CMenuSubMultiplayer()
 //	int curnum = 0;
     level_limit_picker.AddString(tongue_menu[T_MENU_NONE_STRING]);  // "none"
 	char	temp[3];
-	for( int i = 2; i <= 25; i++ )
+	int i = 2; for (; i <= 25; i++ )
 	{
 		temp[0] = temp[1] = temp[2] = 0x00;
 // SCG[1/16/00]: 		sprintf( temp, itoa( i, temp, 10 ) );

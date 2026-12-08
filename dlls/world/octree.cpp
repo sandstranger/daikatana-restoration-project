@@ -1029,7 +1029,7 @@ __inline static OCTREENODE_PTR OCTREE_AddNode( OCTREE_PTR pTree, OCTREENODE_PTR 
 		pTree->nNumAllocatedNodes += INCREMENT_NUM_NODES;
 		OCTREENODE_PTR pNewNodes = (OCTREENODE_PTR)memmgr.X_Malloc(sizeof(OCTREENODE)*pTree->nNumAllocatedNodes,MEM_TAG_MISC);
 		
-	    for ( int i = 0; i < pTree->nNumAllocatedNodes; i++ )
+	    int i = 0; for (; i < pTree->nNumAllocatedNodes; i++ )
 	    {
 		    OCTREENODE_Initialize( &(pNewNodes[i]) );
 	    }
@@ -1085,7 +1085,7 @@ __inline static OCTREENODE_PTR OCTREE_AddNode( OCTREE_PTR pTree, const CVector &
 		pTree->nNumAllocatedNodes += INCREMENT_NUM_NODES;
 		OCTREENODE_PTR pNewNodes = (OCTREENODE_PTR)memmgr.X_Malloc(sizeof(OCTREENODE)*pTree->nNumAllocatedNodes,MEM_TAG_MISC);
 		
-	    for ( int i = 0; i < pTree->nNumAllocatedNodes; i++ )
+	    int i = 0; for (; i < pTree->nNumAllocatedNodes; i++ )
 	    {
 		    OCTREENODE_Initialize( &(pNewNodes[i]) );
 	    }
@@ -1143,7 +1143,7 @@ void OCTREENODE_WriteData( OCTREENODE_PTR pNode, FILE *out )
 	fwrite( pNode->aChildrenNodeIndices, sizeof(pNode->aChildrenNodeIndices), 1, out );
 
 	fwrite( &pNode->nNumNearGroundNodes, sizeof(pNode->nNumNearGroundNodes), 1, out );
-	for ( int i = 0; i < pNode->nNumNearGroundNodes; i++ )
+	int i = 0; for (; i < pNode->nNumNearGroundNodes; i++ )
 	{
 		fwrite( &pNode->pNearGroundNodeIndices[i], sizeof(pNode->pNearGroundNodeIndices[i]), 1, out );
 	}
@@ -1178,7 +1178,7 @@ void OCTREENODE_WriteData( OCTREENODE_PTR pNode, FILE *out )
 // ----------------------------------------------------------------------------
 static void OCTREENODE_GetNearVisiblePathNodes( CVector &startPosition )
 {
-	for ( int i = 0; i < pGroundNodes->nNumNodes; i++ )
+	int i = 0; for (; i < pGroundNodes->nNumNodes; i++ )
 	{
 		MAPNODE_PTR pNode = &(pGroundNodes->pNodes[i]);
 
@@ -1274,7 +1274,7 @@ static void OCTREENODE_ComputeNearNodes( OCTREENODE_PTR pNode )
 	// add those nodes in octree subspace in the leaf node
 	// ground nodes
 	int nNumGroundNodesInSpace = NODE_GetGroundNodesInSpace( mins, maxs, aNodeIndices );
-	for ( int i = 0; i < nNumGroundNodesInSpace; i++ )
+	int i = 0; for (; i < nNumGroundNodesInSpace; i++ )
 	{
 		AddNearGroundNode( aNodeIndices[i] );		
 	}
@@ -1335,7 +1335,7 @@ static void OCTREENODE_ComputeNearNodes( OCTREENODE_PTR pNode )
 			float fMinDist = 1e20;
 			int nMinDistIndex = -1;
 
-			for ( int j = i; j < nNumNearGroundNodes; j ++ )
+			int j = i; for (; j < nNumNearGroundNodes; j ++ )
 			{
 				MAPNODE_PTR pNode = &(pGroundNodes->pNodes[aNearGroundNodes[j]]);	
 				float fDistance = VectorDistance( center, pNode->position );
@@ -1371,7 +1371,7 @@ static void OCTREENODE_ComputeNearNodes( OCTREENODE_PTR pNode )
 			float fMinDist = 1e20;
 			int nMinDistIndex = -1;
 
-			for ( int j = i; j < nNumNearWaterNodes; j ++ )
+			int j = i; for (; j < nNumNearWaterNodes; j ++ )
 			{
 				MAPNODE_PTR pNode = &(pGroundNodes->pNodes[aNearWaterNodes[j]]);	
 				float fDistance = VectorDistance( center, pNode->position );
@@ -1407,7 +1407,7 @@ static void OCTREENODE_ComputeNearNodes( OCTREENODE_PTR pNode )
 			float fMinDist = 1e20;
 			int nMinDistIndex = -1;
 
-			for ( int j = i; j < nNumNearAirNodes; j ++ )
+			int j = i; for (; j < nNumNearAirNodes; j ++ )
 			{
 				MAPNODE_PTR pNode = &(pAirNodes->pNodes[aNearAirNodes[j]]);	
 				float fDistance = VectorDistance( center, pNode->position );
@@ -1443,7 +1443,7 @@ static void OCTREENODE_ComputeNearNodes( OCTREENODE_PTR pNode )
 			float fMinDist = 1e20;
 			int nMinDistIndex = -1;
 
-			for ( int j = i; j < nNumNearTrackNodes; j ++ )
+			int j = i; for (; j < nNumNearTrackNodes; j ++ )
 			{
 				MAPNODE_PTR pNode = &(pTrackNodes->pNodes[aNearTrackNodes[j]]);	
 				float fDistance = VectorDistance( center, pNode->position );
@@ -2078,7 +2078,7 @@ void OCTREE_ReadData( OCTREE_PTR pTree, FILE *in )
 			pTree->nNumNodes		  = nNumNodes;
 			pTree->nNumAllocatedNodes = nNumNodes;
 			pTree->pNodes			  = (OCTREENODE*)memmgr.X_Malloc(sizeof(OCTREENODE)*pTree->nNumNodes,MEM_TAG_MISC);
-	        for ( int i = 0; i < pTree->nNumNodes; i++ )
+	        int i = 0; for (; i < pTree->nNumNodes; i++ )
 	        {
 		        OCTREENODE_Initialize( &(pTree->pNodes[i]) );
 	        }
@@ -2111,7 +2111,7 @@ void OCTREE_ReadData( OCTREE_PTR pTree, FILE *in )
 				short aNearTrackNodeIndices[MAX_NUM_NEAR_PATHNODES];
 
 				fread( &nNumNearGroundNodes, sizeof(nNumNearGroundNodes), 1, in );
-				for ( int j = 0; j < nNumNearGroundNodes; j++ )
+				int j = 0; for (; j < nNumNearGroundNodes; j++ )
 				{
 					fread( &aNearGroundNodeIndices[j], sizeof(aNearGroundNodeIndices[j]), 1, in );
 				}

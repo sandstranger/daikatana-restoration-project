@@ -343,7 +343,7 @@ void    bolt_touch (userEntity_t *self, userEntity_t *other,cplane_t *plane, csu
 				gstate->WriteByte(5);
 				gstate->WritePosition(self->s.origin);
 				gstate->WritePosition(normal);
-				gstate->WritePosition(CVector(0.8f, 0.9f, 1.0f));
+				gstate->WritePosition(DK_LVALUE(CVector(0.8f, 0.9f, 1.0f)));
 				gstate->WriteByte(0);
 				gstate->MultiCast(self->s.origin, MULTICAST_PVS);
 			}

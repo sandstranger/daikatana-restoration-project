@@ -1050,7 +1050,7 @@ void SpawnEntities( char *mapname, char *str, char *spawnpoint, qboolean bLoadga
 
 
 	// set client fields on player ents
-	for( int i = 0; i < game.maxclients; i++ )
+	int i = 0; for (; i < game.maxclients; i++ )
 	{
 		g_edicts[i + 1].client = game.clients + i;
 	}

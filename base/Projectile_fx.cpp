@@ -263,7 +263,7 @@ void Proj_Ballista_Fly(trackParamData_t *trackData, int pointContents)
 	CVector vColor(0.5,0.5,1.0);
 	CVector vAlpha(0.8,1.0,0);
 	CVector vGravity(0,0,0);
-	CL_GenerateComplexParticle2(lOrg + 3*tracker->scale*forward,	// emission origin
+	CL_GenerateComplexParticle2(DK_LVALUE(lOrg + 3*tracker->scale*forward),	// emission origin
 								forward,							// some direction thinggy
 								vColor,				// color
 								vAlpha,					// alpha (start, depletion, rand)
@@ -275,7 +275,7 @@ void Proj_Ballista_Fly(trackParamData_t *trackData, int pointContents)
 								vGravity);					// gravity
 	vColor.z = 0.5;
 	vAlpha.y = 0.5;
-	CL_GenerateComplexParticle2(lOrg + 3*tracker->scale*forward,	// emission origin
+	CL_GenerateComplexParticle2(DK_LVALUE(lOrg + 3*tracker->scale*forward),	// emission origin
 								forward,							// some direction thinggy
 								vColor,			// color
 								vAlpha,					// alpha (start, depletion, rand)
@@ -638,7 +638,7 @@ void Proj_Wisp_Fly(trackParamData_t *trackData, int pointContents)
 	for (i = 0; i < 4; i++)
 	{
 		AngleToVectors(*zaps[i],forward);
-		trace = CL_TraceLine(org, org + forward * 100, tracker->src_index, MASK_SOLID);
+		trace = CL_TraceLine(org, DK_LVALUE(org + forward * 100), tracker->src_index, MASK_SOLID);
 		beam_AddLightning(track->lerp_origin, trace.endpos, tracker->lightColor, 0.6, 4, BEAM_TEX_LIGHTNING, BEAMFLAG_ALPHAFADE,1);
 	}
 

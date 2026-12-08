@@ -911,9 +911,9 @@ void metamaser_spawn_metaring(userEntity_t *self)
 
 	self->s.angles.AngleToVectors(forward,right,up);
 	VectorToAngles(up,angle);
-	winfoClientScaleAlphaRotate(winfo,self->s.origin+5*up,angle,CVector(0,0,5),1.1,META_RING_MAX_SCALE + 0.5,MDL_SHOCKRING,2, META_RING_TIME);
-	winfoClientScaleAlphaRotate(winfo,self->s.origin+5*up,angle,CVector(0,0,0),1,META_RING_MAX_SCALE,MDL_SHOCKRING,2, META_RING_TIME);
-	winfoClientScaleAlphaRotate(winfo,self->s.origin+5*up,angle,CVector(0,0,-5),.9,META_RING_MAX_SCALE - 0.5,MDL_SHOCKRING,2, META_RING_TIME);
+	winfoClientScaleAlphaRotate(winfo,DK_LVALUE(self->s.origin+5*up),angle,DK_LVALUE(CVector(0,0,5)),1.1,META_RING_MAX_SCALE + 0.5,MDL_SHOCKRING,2, META_RING_TIME);
+	winfoClientScaleAlphaRotate(winfo,DK_LVALUE(self->s.origin+5*up),angle,DK_LVALUE(CVector(0,0,0)),1,META_RING_MAX_SCALE,MDL_SHOCKRING,2, META_RING_TIME);
+	winfoClientScaleAlphaRotate(winfo,DK_LVALUE(self->s.origin+5*up),angle,DK_LVALUE(CVector(0,0,-5)),.9,META_RING_MAX_SCALE - 0.5,MDL_SHOCKRING,2, META_RING_TIME);
 
 	ent = gstate->SpawnEntity ();	
 	ent->flags |= FL_NOSAVE;
@@ -1070,7 +1070,7 @@ void metamaser_laser_target_think(userEntity_t *self)
 				CVector start = self->owner->s.origin;
 				CVector end = head->s.origin;
 				CVector dir = end - start;
-				tr = gstate->TraceLine_q2(start, end + dir, self, MASK_SHOT);
+				tr = gstate->TraceLine_q2(start, DK_LVALUE(end + dir), self, MASK_SHOT);
 				if ( tr.ent && ( tr.ent->takedamage ))
 				{
 					bFoundTarget = true;

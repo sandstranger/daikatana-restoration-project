@@ -13,6 +13,11 @@
 #include <SDL3/SDL.h>
 #include "../ref_gl/gl_local.h"
 #include "glw_win.h"
+#ifdef __ANDROID__
+// app/src/main/jni/AndroidGraphicsLayer: ANGLE's program cache on disk, Swappy frame pacing
+#include "AngleShaderCache.h"
+#include "SwappyController.h"
+#endif
 
 qboolean QGL_Init(const char* dllname);
 void QGL_Shutdown(void);
@@ -39,7 +44,19 @@ extern cvar_t* gl_swapinterval;
 
 qboolean RImp_SetSwapInterval(int interval)
 {
-#ifdef _WIN32
+#if defined(__ANDROID__)
+    // the swap interval of the EGL surface; Swappy paces the frames on top of it (RImp_EndFrame)
+    static int androidSwapIntervalValue = -1;
+    const int desired = (interval != 0) ? 1 : 0;
+    if (glw_state.context == NULL || SDL_GL_GetCurrentContext() != glw_state.context)
+        return false;
+    if (androidSwapIntervalValue == desired)
+        return true;
+    if (!SDL_GL_SetSwapInterval(desired))
+        return false;
+    androidSwapIntervalValue = desired;
+    return true;
+#elif defined(_WIN32)
     SDL_GLContext current_context;
     HMODULE opengl32;
     FARPROC proc;
@@ -133,11 +150,24 @@ static void RImp_SetGLAttributes(int msaa_samples)
 
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+#ifdef __ANDROID__
+    /* The renderer stays GL 2.1 fixed function: SDL's GL library is gl4es (the launcher's "OpenGL ES 2.0") or
+     * NG-GL4ES (OpenGL ES 3.x), each on an ES context of its own version, on the driver's EGL or ANGLE's. */
+    {
+        const int useGLES2 = DK_Android_UseGLES2();
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, useGLES2 ? 2 : 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_STEREO, 0);
+    }
+#else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, 0);
     SDL_GL_SetAttribute(SDL_GL_STEREO,
         ri.Cvar_Get("cl_stereo", "0", 0)->value != 0.0f ? 1 : 0);
+#endif
 
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, msaa_samples > 0 ? 1 : 0);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, msaa_samples > 0 ? msaa_samples : 0);
@@ -145,6 +175,12 @@ static void RImp_SetGLAttributes(int msaa_samples)
 
 static qboolean RImp_SetFullscreenMode(int width, int height)
 {
+#ifdef __ANDROID__
+    // one mode on Android: the whole surface the launcher sized (its resolution and aspect settings)
+    (void)width;
+    (void)height;
+    return SDL_SetWindowFullscreen(glw_state.window, true);
+#endif
     SDL_DisplayID display;
     SDL_DisplayMode** modes;
     const SDL_DisplayMode* selected;
@@ -252,6 +288,31 @@ int RImp_SetMode(int* pwidth, int* pheight, int mode, qboolean fullscreen)
 
     if (glw_state.window == NULL)
         return rserr_invalid_mode;
+
+#ifdef __ANDROID__
+    /* The game draws into the whole window whatever gl_mode says: the size of the surface is the size of the
+     * screen, or the resolution chosen in the launcher (SDLSurface's fixed size). */
+    {
+        int pixel_width = 0;
+        int pixel_height = 0;
+        (void)fullscreen;
+        SDL_SyncWindow(glw_state.window);
+        if (!SDL_GetWindowSizeInPixels(glw_state.window, &pixel_width, &pixel_height) ||
+            pixel_width <= 0 || pixel_height <= 0)
+        {
+            ri.Con_Printf(PRINT_ALL, "...SDL_GetWindowSizeInPixels failed: %s\n", SDL_GetError());
+            return rserr_invalid_mode;
+        }
+        ri.Con_Printf(PRINT_ALL, "...Android surface %dx%d\n", pixel_width, pixel_height);
+        gl_state.fullscreen = true;
+        *pwidth = pixel_width;
+        *pheight = pixel_height;
+        ri.Vid_NewWindow(pixel_width, pixel_height);
+        if (gl_swapinterval != NULL)
+            RImp_SetSwapInterval((int)gl_swapinterval->value);
+        return rserr_ok;
+    }
+#endif
 
     if (fullscreen)
     {
@@ -435,11 +496,21 @@ qboolean RImp_Init(void* unused_hinstance, void* unused_wndproc)
 
         RImp_SetGLAttributes(msaa_candidates[i]);
 
+#ifdef __ANDROID__
+        // the size is the surface's (RImp_SetMode)
+        candidate_fullscreen = true;
+        glw_state.window = SDL_CreateWindow(
+            "Daikatana - Restoration Edition",
+            0,
+            0,
+            SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN);
+#else
         glw_state.window = SDL_CreateWindow(
             "Daikatana - Restoration Edition",
             width,
             height,
             SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+#endif
 
         if (glw_state.window == NULL)
         {
@@ -475,6 +546,13 @@ qboolean RImp_Init(void* unused_hinstance, void* unused_wndproc)
         if (glw_state.context != NULL)
         {
             fullscreen = candidate_fullscreen;
+#ifdef __ANDROID__
+            SDL_GL_MakeCurrent(glw_state.window, glw_state.context);
+            // ANGLE keeps its compiled programs on disk (does nothing without ANGLE)
+            angle_blobcache_install("daikatana");
+            ri.Con_Printf(PRINT_ALL, "...OpenGL ES %d.0 context for %s\n", DK_Android_UseGLES2() ? 2 : 3,
+                DK_Android_UseGLES2() ? "gl4es" : "NG-GL4ES");
+#endif
             break;
         }
 
@@ -662,6 +740,12 @@ void RImp_AppActivate(qboolean active)
     if (glw_state.window == NULL)
         return;
 
+#ifdef __ANDROID__
+    // the activity's lifecycle shows and hides the one window
+    (void)active;
+    return;
+#endif
+
     if (active)
     {
         SDL_RestoreWindow(glw_state.window);
@@ -687,7 +771,16 @@ void RImp_EndFrame(void)
 
     if (SDL_strcasecmp(gl_drawbuffer->string, "GL_BACK") == 0)
     {
+#ifdef __ANDROID__
+        // Swappy paces the frames (the launcher's frame pacing settings); a plain swap when it is not in use
+        if (SwappySwapBuffers())
+            return;
+        // a lost surface (the activity going to the background) is not an error worth ending the game for
+        if (!SDL_GL_SwapWindow(glw_state.window))
+            ri.Con_Printf(PRINT_DEVELOPER, "RImp_EndFrame() - SDL_GL_SwapWindow() failed: %s\n", SDL_GetError());
+#else
         if (!SDL_GL_SwapWindow(glw_state.window))
             ri.Sys_Error(ERR_FATAL, "RImp_EndFrame() - SDL_GL_SwapWindow() failed: %s\n", SDL_GetError());
+#endif
     }
 }

@@ -353,7 +353,7 @@ void novabeam_think(userEntity_t *self)
     // set start/end positions
     dir=owner->client->v_angle;
     dir.AngleToVectors(forward,right,up);
-    start=owner->s.origin+CVector(0,0,20.6)+weaponHandVector(owner,forward*14,right*6);
+    start=owner->s.origin+CVector(0,0,20.6)+weaponHandVector(owner,DK_LVALUE(forward*14),DK_LVALUE(right*6));
 
     // using auto-aim entity?
     if ( tr.ent && tr.ent->takedamage)

@@ -850,7 +850,7 @@ void daikatana_attack ( userEntity_t *self, daikatanaHitInfo_t &hit)
 			}
 			
 			if (sv_violence->value)
- 				clientSparks(tr.endpos,tr.plane.normal,5,CVector(0.7,0.7,0.8));
+ 				clientSparks(tr.endpos,tr.plane.normal,5,DK_LVALUE(CVector(0.7,0.7,0.8)));
 			else
 			{
 				dir = tr.endpos;
@@ -864,7 +864,7 @@ void daikatana_attack ( userEntity_t *self, daikatanaHitInfo_t &hit)
 			daikatana_playSound(self,SND_CH_HIT,-1);
 			tr = daikatana_traceArc(self, damageFRU, startFRU, false);
 			daikatana_marks(self,tr,hit);
-			clientSparks(tr.endpos,tr.plane.normal,5,CVector(0.7,0.7,0.8));
+			clientSparks(tr.endpos,tr.plane.normal,5,DK_LVALUE(CVector(0.7,0.7,0.8)));
         }
     }
 }

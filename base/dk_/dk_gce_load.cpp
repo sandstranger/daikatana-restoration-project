@@ -38,7 +38,7 @@ void CSplineSequenceComponent::Load(FILE *file, int version) {
     }
 
     //read the points.
-    for (int i = 0; i < num_points; i++) {
+    int i = 0; for (; i < num_points; i++) {
         fread(&points[i], sizeof(CVector), 1, file);
         fread(&velocity_norm[i], sizeof(CVector), 1, file);
         fread(&velocity[i], sizeof(float), 1, file);
@@ -143,7 +143,7 @@ void CSplineSequence::Load(FILE *file, int version) {
         }
 
         //load the "stuff"
-        for (int i = 0; i < num_points; i++) {
+        int i = 0; for (; i < num_points; i++) {
             fread(&points[i], sizeof(CVector), 1, file);
             fread(&velocity_norm[i], sizeof(CVector), 1, file);
             fread(&velocity[i], sizeof(float), 1, file);

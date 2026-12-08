@@ -70,7 +70,7 @@ int R_FogVolumeForBrush( int brushnum )
 		return R_FogAddVolume( brushnum );
 	}
 
-	for( int i = 0; i < r_fog_volume_count; i++ )
+	int i = 0; for (; i < r_fog_volume_count; i++ )
 	{
 		if( brushnum == r_fogvolumes[i].brushnum )
 		{

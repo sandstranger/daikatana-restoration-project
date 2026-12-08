@@ -243,7 +243,7 @@ static const char *tfFragmentShaderGrad =
 
 static void *TextureFilterProc(const char *name)
 {
-    return SDL_GL_GetProcAddress(name);
+    return QGL_GetProcAddress(name);
 }
 
 static qboolean TextureFilterLoadProcs(void)

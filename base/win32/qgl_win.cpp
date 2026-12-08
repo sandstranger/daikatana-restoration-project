@@ -2720,7 +2720,24 @@ void QGL_Shutdown( void )
 
 }
 
-#define GPA( a ) SDL_GL_GetProcAddress(a)
+#ifdef __ANDROID__
+// android/dk_glad_procs.cpp (generated from android/glad/glad.h)
+extern void *DK_GladGetProcAddress(const char *name);
+extern int DK_GladKnowsProc(const char *name);
+#endif
+
+void *QGL_GetProcAddress( const char *name )
+{
+#ifdef __ANDROID__
+	// glad loaded the GL 2.1 compatibility profile and every extension the driver lists from the GL library SDL
+	// was given (gl4es for GLES 2.0, NG-GL4ES for GLES 3.x): its pointers are the renderer's
+	if ( DK_GladKnowsProc( name ) )
+		return DK_GladGetProcAddress( name );
+#endif
+	return SDL_GL_GetProcAddress( name );
+}
+
+#define GPA( a ) QGL_GetProcAddress(a)
 
 /*
 ** QGL_Init binds the legacy fixed-function entry points through SDL3.  SDL
@@ -2730,6 +2747,15 @@ void QGL_Shutdown( void )
 qboolean QGL_Init( const char *dllname )
 {
 	(void)dllname;
+#ifdef __ANDROID__
+	// the context is current (RImp_Init): glad takes GL 2.1 and the listed extensions through SDL
+	if ( !gladLoadGLLoader( (GLADloadproc)SDL_GL_GetProcAddress ) )
+	{
+		ri.Con_Printf( PRINT_ALL, "QGL_Init() - glad could not load OpenGL 2.1\n" );
+		return false;
+	}
+	ri.Con_Printf( PRINT_ALL, "...glad: OpenGL %d.%d entry points loaded\n", GLVersion.major, GLVersion.minor );
+#endif
 	gl_config.allow_cds = true;
 	qglAccum                     = dllAccum = (void (__stdcall *)(unsigned int,float))GPA( "glAccum" );
 	qglAlphaFunc                 = dllAlphaFunc = (void (__stdcall *)(unsigned int,float))GPA( "glAlphaFunc" );

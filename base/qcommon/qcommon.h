@@ -5,7 +5,7 @@
 
 #include    "dk_shared.h"
 
-#define VERSION (__DATE__" "__TIME__)
+#define VERSION (__DATE__ " " __TIME__)
 
 ///////////////////////////////////////////////////////////////////////////////
 //	defines
@@ -42,8 +42,21 @@
 #else   // !WIN32
 
 
+#if defined(__ANDROID__)
+#define BUILDSTRING "ANDROID"
+#if defined(__aarch64__)
+#define CPUSTRING   "arm64"
+#elif defined(__arm__)
+#define CPUSTRING   "armv7"
+#elif defined(__x86_64__)
+#define CPUSTRING   "x86_64"
+#else
+#define CPUSTRING   "Android"
+#endif
+#else
 #define BUILDSTRING "NON-WIN32"
 #define CPUSTRING   "NON-WIN32"
+#endif
 
 #endif
 

@@ -2144,14 +2144,14 @@ int R_Init(void* hinstance, void* hWnd)
 	/*
 	** grab extensions
 	*/
-#ifdef WIN32
+#if defined(WIN32) || defined(__ANDROID__)
 	// SCG[5/20/99]: Quake2 V3.19 addition
 	if (strstr(gl_config.extensions_string, "GL_EXT_compiled_vertex_array") ||
 		strstr(gl_config.extensions_string, "GL_SGI_compiled_vertex_array"))
 	{
 		ri.Con_Printf(PRINT_ALL, "...enabling GL_EXT_compiled_vertex_array\n");
-		qglLockArraysEXT = (void (APIENTRY*) (int, int)) SDL_GL_GetProcAddress("glLockArraysEXT");
-		qglUnlockArraysEXT = (void (APIENTRY*) (void)) SDL_GL_GetProcAddress("glUnlockArraysEXT");
+		qglLockArraysEXT = (void (APIENTRY*) (int, int)) QGL_GetProcAddress("glLockArraysEXT");
+		qglUnlockArraysEXT = (void (APIENTRY*) (void)) QGL_GetProcAddress("glUnlockArraysEXT");
 	}
 	else
 	{
@@ -2162,8 +2162,8 @@ int R_Init(void* hinstance, void* hWnd)
 	{
 		if (gl_ext_pointparameters->value)
 		{
-			qglPointParameterfEXT = (void (APIENTRY*)(GLenum, GLfloat)) SDL_GL_GetProcAddress("glPointParameterfEXT");
-			qglPointParameterfvEXT = (void (APIENTRY*)(GLenum, const GLfloat*)) SDL_GL_GetProcAddress("glPointParameterfvEXT");
+			qglPointParameterfEXT = (void (APIENTRY*)(GLenum, GLfloat)) QGL_GetProcAddress("glPointParameterfEXT");
+			qglPointParameterfvEXT = (void (APIENTRY*)(GLenum, const GLfloat*)) QGL_GetProcAddress("glPointParameterfvEXT");
 			ri.Con_Printf(PRINT_ALL, "...using GL_EXT_point_parameters\n");
 		}
 		else
@@ -2180,7 +2180,7 @@ int R_Init(void* hinstance, void* hWnd)
 		strstr(gl_config.extensions_string, "GL_EXT_shared_texture_palette"))
 	{
 		ri.Con_Printf(PRINT_ALL, "...using GL_EXT_shared_texture_palette\n");
-		qglColorTableEXT = (void (APIENTRY*) (int, int, int, int, int, const void*)) SDL_GL_GetProcAddress("glColorTableEXT");
+		qglColorTableEXT = (void (APIENTRY*) (int, int, int, int, int, const void*)) QGL_GetProcAddress("glColorTableEXT");
 	}
 	else
 	{
@@ -2192,8 +2192,8 @@ int R_Init(void* hinstance, void* hWnd)
 		if (gl_ext_multitexture->value)
 		{
 			ri.Con_Printf(PRINT_ALL, "...using GL_SGIS_multitexture\n");
-			qglMTexCoord2fSGIS = (void (APIENTRY*)(GLenum, GLfloat, GLfloat)) SDL_GL_GetProcAddress("glMTexCoord2fSGIS");
-			qglSelectTextureSGIS = (void (APIENTRY*)(GLenum)) SDL_GL_GetProcAddress("glSelectTextureSGIS");
+			qglMTexCoord2fSGIS = (void (APIENTRY*)(GLenum, GLfloat, GLfloat)) QGL_GetProcAddress("glMTexCoord2fSGIS");
+			qglSelectTextureSGIS = (void (APIENTRY*)(GLenum)) QGL_GetProcAddress("glSelectTextureSGIS");
 		}
 		else
 		{
@@ -2204,13 +2204,13 @@ int R_Init(void* hinstance, void* hWnd)
 	}
 	else if (gl_ext_multitexture->value)
 	{
-		r_glMultiTexCoord2f = (GLMultiTexCoord2fProc) SDL_GL_GetProcAddress("glMultiTexCoord2f");
-		r_glActiveTexture = (GLActiveTextureProc) SDL_GL_GetProcAddress("glActiveTexture");
+		r_glMultiTexCoord2f = (GLMultiTexCoord2fProc) QGL_GetProcAddress("glMultiTexCoord2f");
+		r_glActiveTexture = (GLActiveTextureProc) QGL_GetProcAddress("glActiveTexture");
 
 		if (!r_glMultiTexCoord2f)
-			r_glMultiTexCoord2f = (GLMultiTexCoord2fProc) SDL_GL_GetProcAddress("glMultiTexCoord2fARB");
+			r_glMultiTexCoord2f = (GLMultiTexCoord2fProc) QGL_GetProcAddress("glMultiTexCoord2fARB");
 		if (!r_glActiveTexture)
-			r_glActiveTexture = (GLActiveTextureProc) SDL_GL_GetProcAddress("glActiveTextureARB");
+			r_glActiveTexture = (GLActiveTextureProc) QGL_GetProcAddress("glActiveTextureARB");
 
 		if (r_glMultiTexCoord2f && r_glActiveTexture)
 		{

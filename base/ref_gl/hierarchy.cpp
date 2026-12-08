@@ -62,7 +62,7 @@ void R_GetModelHardpoint(char *pSurfName, int curFrame, int lastFrame, entity_t 
 
 	// find the surface
 	dsurface_t *pSurfaceList = (dsurface_t *) ((byte *) pModelHdr + pModelHdr->ofs_surfaces);
-	for (int i = 0; i < pModelHdr->num_surfaces; i++)
+	int i = 0; for (; i < pModelHdr->num_surfaces; i++)
 	{
 		if (!stricmp (pSurfaceList[i].name, pSurfName))
 		{
@@ -245,7 +245,7 @@ bool R_GetModelHardpointRel(char *pSurfName, int curFrame, int lastFrame, entity
 
 	// find the surface
 	dsurface_t *pSurfaceList = (dsurface_t *) ((byte *) pModelHdr + pModelHdr->ofs_surfaces);
-	for (int i = 0; i < pModelHdr->num_surfaces; i++)
+	int i = 0; for (; i < pModelHdr->num_surfaces; i++)
 	{
 		if (!stricmp (pSurfaceList[i].name, pSurfName))
 		{

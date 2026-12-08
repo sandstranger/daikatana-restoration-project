@@ -177,7 +177,7 @@ template <int buffer_len>
 const char *CBuffer<buffer_len>::Right(int num_chars_skipped) const {
     //step through the buffer the specified number of characters.  we must do
     //this to check for the end of the string.
-    for (int pos = 0; pos < num_chars_skipped; pos++) {
+    int pos = 0; for (; pos < num_chars_skipped; pos++) {
         //check for the end of the string.
         if (buffer[pos] == '\0') return "";
     }

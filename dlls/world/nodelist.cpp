@@ -1324,7 +1324,7 @@ int NODE_Add( NODEHEADER_PTR pNodeHeader, const CVector &point )
 		MAPNODE_PTR pNewNodes = NODE_AllocateMapNodes( pNodeHeader->nTotalNumNodes );
 
 		int nSize = pNodeHeader->nTotalNumNodes * sizeof(MAPNODE);
-		for ( int i = 0; i < pNodeHeader->nTotalNumNodes; i++ )
+		int i = 0; for (; i < pNodeHeader->nTotalNumNodes; i++ )
 		{
 			pNewNodes[i].position.Zero();
 
@@ -2301,7 +2301,7 @@ static NODEHEADER_PTR NODE_Read( FILE *f )
 
 			MAPNODE_PTR pNodes = pNodeHeader->pNodes;
 			//_ASSERTE( pNodes );
-			for ( int i = 0; i < pNodeHeader->nNumNodes; i++ )
+			int i = 0; for (; i < pNodeHeader->nNumNodes; i++ )
 			{
 				//	read this node's number
 //				fread( &pNodes[i].nIndex, sizeof(pNodes[i].nIndex), 1, f );
@@ -2792,7 +2792,7 @@ int	node_find_cur_node( userEntity_t *self, NODELIST_PTR pNodeList )
 
 		short aNearGroundNodeIndices[MAX_NUM_NEAR_PATHNODES];
 		int nNumNearGroundNodes = OCTREE_GetNearGroundNodes( pPathOctree, self->s.origin, aNearGroundNodeIndices );
-		for ( int i = 0; i < nNumNearGroundNodes; i++ )
+		int i = 0; for (; i < nNumNearGroundNodes; i++ )
 		{
 			MAPNODE_PTR pNode = &(pNodes[aNearGroundNodeIndices[i]]);
 			if(!aNearGroundNodeIndices[i] == pNode->nIndex)
@@ -2979,7 +2979,7 @@ MAPNODE_PTR NODE_FindClosestNode( NODEHEADER_PTR pNodeHeader, int nNodeType, CVe
 
 		if ( nNodeType & NODETYPE_GROUND )
 		{
-			for ( int i = 0; i < nNumNearNodes; i++ )
+			int i = 0; for (; i < nNumNearNodes; i++ )
 			{
 				MAPNODE_PTR pNode = &(pNodes[aNearNodeIndices[i]]);
 				_ASSERTE( aNearNodeIndices[i] == pNode->nIndex );
@@ -3078,7 +3078,7 @@ MAPNODE_PTR NODE_FindClosestNode( NODEHEADER_PTR pNodeHeader, int nNodeType, CVe
 
 		if ( nNodeType & NODETYPE_GROUND )
 		{
-			for ( int i = 0; i < pNodeHeader->nNumNodes; i++ )
+			int i = 0; for (; i < pNodeHeader->nNumNodes; i++ )
 			{
 				MAPNODE_PTR pNode = &(pNodes[i]);
 				// NSS[2/7/00]:
@@ -3133,7 +3133,7 @@ MAPNODE_PTR NODE_FindClosestNode( NODEHEADER_PTR pNodeHeader, int nNodeType, CVe
 		}
 		else  //Air / Water units
 		{
-			for ( int i = 0; i < pNodeHeader->nNumNodes; i++ )
+			int i = 0; for (; i < pNodeHeader->nNumNodes; i++ )
 			{
 				MAPNODE_PTR pNode = &(pNodes[i]);
 				// NSS[2/7/00]:
@@ -3255,7 +3255,7 @@ MAPNODE_PTR NODE_FindClosestNodeForLanding( NODEHEADER_PTR pNodeHeader, int nNod
 
 		if ( nNodeType & NODETYPE_GROUND )
 		{
-			for ( int i = 0; i < nNumNearNodes; i++ )
+			int i = 0; for (; i < nNumNearNodes; i++ )
 			{
 				MAPNODE_PTR pNode = &(pNodes[aNearNodeIndices[i]]);
 				_ASSERTE( aNearNodeIndices[i] == pNode->nIndex );
@@ -3351,7 +3351,7 @@ MAPNODE_PTR NODE_FindClosestNodeForLanding( NODEHEADER_PTR pNodeHeader, int nNod
 
 		if ( nNodeType & NODETYPE_GROUND )
 		{
-			for ( int i = 0; i < pNodeHeader->nNumNodes; i++ )
+			int i = 0; for (; i < pNodeHeader->nNumNodes; i++ )
 			{
 				MAPNODE_PTR pNode = &(pNodes[i]);
 				// NSS[2/7/00]:
@@ -3402,7 +3402,7 @@ MAPNODE_PTR NODE_FindClosestNodeForLanding( NODEHEADER_PTR pNodeHeader, int nNod
 		}
 		else
 		{
-			for ( int i = 0; i < pNodeHeader->nNumNodes; i++ )
+			int i = 0; for (; i < pNodeHeader->nNumNodes; i++ )
 			{
 				MAPNODE_PTR pNode = &(pNodes[i]);
 			

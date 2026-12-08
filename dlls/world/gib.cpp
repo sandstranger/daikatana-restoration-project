@@ -1179,24 +1179,24 @@ userEntity_t * gib_client_die(userEntity_t *self, userEntity_t *attacker)
 	// NSS[1/4/00]:Create a cloud or ass and blood
 	AI_BloodCloud(self, attacker);
 	
-	pCameraTarget = ai_throw_gib (self, gib_models [GIB_HEAD], CVector(0,0,maxs.z), Dir, GIB_HEAD);  // * 2 for head position
+	pCameraTarget = ai_throw_gib (self, gib_models [GIB_HEAD], DK_LVALUE(CVector(0,0,maxs.z)), Dir, GIB_HEAD);  // * 2 for head position
 	
 	// knock the eyes out of the head and launch far
-	ai_throw_gib(self, gib_models[GIB_EYE],CVector( 0,-2,maxs.z + 3), Dir, GIB_EYE);
-	ai_throw_gib(self, gib_models[GIB_EYE],CVector( 0, 2,maxs.z + 3), Dir, GIB_EYE);
+	ai_throw_gib(self, gib_models[GIB_EYE],DK_LVALUE(CVector( 0,-2,maxs.z + 3)), Dir, GIB_EYE);
+	ai_throw_gib(self, gib_models[GIB_EYE],DK_LVALUE(CVector( 0, 2,maxs.z + 3)), Dir, GIB_EYE);
 
 	// keep chest close to where body dies
-	ai_throw_gib(self, gib_models[GIB_CHEST], CVector(0, 0,maxs.z * 0.50), Dir, GIB_CHEST); // waist high
+	ai_throw_gib(self, gib_models[GIB_CHEST], DK_LVALUE(CVector(0, 0,maxs.z * 0.50)), Dir, GIB_CHEST); // waist high
 
-	ai_throw_gib(self, gib_models[GIB_ARM], CVector(0,mins_y_half,maxs_z_half), Dir, GIB_ARM);
-	ai_throw_gib(self, gib_models[GIB_ARM], CVector(0,maxs_y_half,maxs_z_half), Dir, GIB_ARM);
+	ai_throw_gib(self, gib_models[GIB_ARM], DK_LVALUE(CVector(0,mins_y_half,maxs_z_half)), Dir, GIB_ARM);
+	ai_throw_gib(self, gib_models[GIB_ARM], DK_LVALUE(CVector(0,maxs_y_half,maxs_z_half)), Dir, GIB_ARM);
 
 	// throw bonus phalanges farrrrrr
-	ai_throw_gib(self, gib_models[GIB_FOOT], CVector(mins_x_half,mins_y_half,maxs.z * 0.10), Dir, GIB_FOOT);
-	ai_throw_gib(self, gib_models[GIB_FOOT], CVector(maxs_x_half,maxs_y_half,maxs.z * 0.10), Dir, GIB_FOOT);
+	ai_throw_gib(self, gib_models[GIB_FOOT], DK_LVALUE(CVector(mins_x_half,mins_y_half,maxs.z * 0.10)), Dir, GIB_FOOT);
+	ai_throw_gib(self, gib_models[GIB_FOOT], DK_LVALUE(CVector(maxs_x_half,maxs_y_half,maxs.z * 0.10)), Dir, GIB_FOOT);
 
-	ai_throw_gib(self, gib_models[GIB_HAND], CVector(mins_x_half,mins_y_half,maxs.z * 0.60), Dir, GIB_HAND);
-	ai_throw_gib(self, gib_models[GIB_HAND], CVector(mins_x_half,mins_y_half,maxs.z * 0.60), Dir, GIB_HAND);
+	ai_throw_gib(self, gib_models[GIB_HAND], DK_LVALUE(CVector(mins_x_half,mins_y_half,maxs.z * 0.60)), Dir, GIB_HAND);
+	ai_throw_gib(self, gib_models[GIB_HAND], DK_LVALUE(CVector(mins_x_half,mins_y_half,maxs.z * 0.60)), Dir, GIB_HAND);
 
 	return (pCameraTarget); // return camera target
 }

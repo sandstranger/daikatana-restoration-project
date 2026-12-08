@@ -51,12 +51,12 @@ public:
 
 CThirdAttack aThirdAttackInfo[] = {
 
-	CThirdAttack( 10, -5.0f, CVector(5, 16, 16) ),
-	CThirdAttack( 14, 0.0f, CVector(-3, 16, 16) ),
-	CThirdAttack( 18, 5.0f, CVector(-11, 16, 16) ),
-	CThirdAttack( 22, 10.0f, CVector(-19, 16, 16) ),
-	CThirdAttack( 26, 15.0f, CVector(-27, 16, 16) ),
-	CThirdAttack( 36, 10.0f, CVector(-18, 16, 16) ),
+	CThirdAttack( 10, -5.0f, DK_LVALUE(CVector(5, 16, 16)) ),
+	CThirdAttack( 14, 0.0f, DK_LVALUE(CVector(-3, 16, 16)) ),
+	CThirdAttack( 18, 5.0f, DK_LVALUE(CVector(-11, 16, 16)) ),
+	CThirdAttack( 22, 10.0f, DK_LVALUE(CVector(-19, 16, 16)) ),
+	CThirdAttack( 26, 15.0f, DK_LVALUE(CVector(-27, 16, 16)) ),
+	CThirdAttack( 36, 10.0f, DK_LVALUE(CVector(-18, 16, 16)) ),
 
 };
 

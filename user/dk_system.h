@@ -20,7 +20,12 @@
 // unix
 //////////////////////////////////////////////////////////////////////////////
 
-#if __GNUG__
+#if defined(__ANDROID__)
+
+// android/include/windows.h: the Win32 types with their Win32 widths (DWORD and ULONG are 32 bit)
+#include <windows.h>
+
+#elif __GNUG__
 
 #include <unistd.h>
 

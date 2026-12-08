@@ -556,7 +556,17 @@ void VID_Init (void)
     vid_ref = Cvar_Get ("vid_ref", "gl", CVAR_ARCHIVE);
     vid_xpos = Cvar_Get ("vid_xpos", "3", CVAR_ARCHIVE);
     vid_ypos = Cvar_Get ("vid_ypos", "22", CVAR_ARCHIVE);
+#ifdef __ANDROID__
+    // one renderer and one window: the OpenGL renderer (libdk_ref_gl.so) on the whole screen, whatever a config
+    // brought from the Windows release says
+    vid_fullscreen = Cvar_Get ("vid_fullscreen", "1", CVAR_ARCHIVE);
+    if (strcmp(vid_ref->string, "gl") != 0)
+        Cvar_Set("vid_ref", "gl");
+    if (!vid_fullscreen->value)
+        Cvar_Set("vid_fullscreen", "1");
+#else
     vid_fullscreen = Cvar_Get ("vid_fullscreen", "0", CVAR_ARCHIVE);
+#endif
     vid_gamma = Cvar_Get( "vid_gamma", "1", CVAR_ARCHIVE );
     win_noalttab = Cvar_Get( "win_noalttab", "0", CVAR_ARCHIVE );
 

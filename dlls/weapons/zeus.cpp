@@ -548,7 +548,7 @@ void zeusStrike(userEntity_t *entSelf)
         gstate->WriteByte(SVC_TEMP_ENTITY);
         gstate->WriteByte(TE_LIGHT);
         gstate->WritePosition(entSelf->s.origin);
-        gstate->WritePosition(CVector(0,0,1));
+        gstate->WritePosition(DK_LVALUE(CVector(0,0,1)));
         gstate->WriteFloat(350);
         gstate->MultiCast(entSelf->s.origin, MULTICAST_PVS);
 

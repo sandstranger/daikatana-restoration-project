@@ -368,7 +368,7 @@ void shootThink(userEntity_t *self, short fire)
     } 
 	else 
 	{
-        shotShell(self, &shotcyclerWeaponInfo, 4, 6, 6 , 1.0, CVector(12,5,15));
+        shotShell(self, &shotcyclerWeaponInfo, 4, 6, 6 , 1.0, DK_LVALUE(CVector(12,5,15)));
         winfoPlay(self, SND_SHOOT_STD,1.0f);
     }
 
@@ -384,7 +384,7 @@ void shootThink(userEntity_t *self, short fire)
                 
         vecDir = self->client->v_angle;
         vecDir.AngleToVectors(vecForward, vecRight, vecUp);
-        vecOrg = self->s.origin + weaponHandVector(self, vecForward * 35, vecRight);
+        vecOrg = self->s.origin + weaponHandVector(self, DK_LVALUE(vecForward * 35), vecRight);
     }
     else
     {

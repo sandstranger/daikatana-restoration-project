@@ -1526,14 +1526,14 @@ void item_black_box_open( userEntity_t *self )
 		vTemp.Set( 0, 0, 0 );
 		com->Damage( pPlayer, self, self, self->s.origin, vTemp, 25.0, 0 );
 		spawnPolyExplosion( self->s.origin, 0.7, 100, vTemp, TE_POLYEXPLOSION_SND );
-		spawn_sprite_explosion (self, self->s.origin + dir, false);
-		spawn_small_sprite_explosion(self, self->s.origin + dir, false);
+		spawn_sprite_explosion (self, DK_LVALUE(self->s.origin + dir), false);
+		spawn_small_sprite_explosion(self, DK_LVALUE(self->s.origin + dir), false);
 
 		CVector size;
 		for(int i=0;i < 15 ; i++)
 		{
 			size.Set(2 + 1.5*frand(),1 * 0.75*frand(),1 * 0.75*frand());
-			throw_debris(gib_models[GIB_WOOD1+(rand() & 1)],10,self->s.origin + dir, RF_TRANSLUCENT, size, CVector (0,0,1),0);
+			throw_debris(gib_models[GIB_WOOD1+(rand() & 1)],10,DK_LVALUE(self->s.origin + dir), RF_TRANSLUCENT, size, DK_LVALUE(CVector (0,0,1)),0);
 		}
 		com->untrackEntity(self,NULL,MULTICAST_ALL);
 		gstate->RemoveEntity(self);
