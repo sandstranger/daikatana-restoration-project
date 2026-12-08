@@ -141,6 +141,8 @@ typedef struct msurface_s
 	int			lightmaptexturenum;
 	byte		styles[MAXLIGHTMAPS];
 	float		cached_light[MAXLIGHTMAPS];	// values currently used in lightmap
+	int			lightmapframe;	// r_framecount of its last lightmap check (R_UpdateSurfaceLightmap, gl_rsurf.cpp)
+	qboolean	lightmap_dlit;	// its page holds a dynamic light's (or a flickering style's) light: rebuilt when it goes
 	byte		*samples;		// [numstyles*surfsize]
 
 	entity_t	*entity;			// SCG[5/10/99]: the entity that this surface belongs to ( for transofrmation )

@@ -2275,6 +2275,7 @@ void R_Shutdown(void)
 	R_BloomShutdown();
 	R_TextureFilterShutdown();
 	R_TBDR_Shutdown();
+	R_SurfacesShutdown();
 
 	Mod_FreeAll();
 

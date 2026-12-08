@@ -37,6 +37,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "AudioEngineImports.h"
@@ -928,6 +929,12 @@ static float SDL_AudioDurationSeconds(MIX_Audio* audio)
     return 5.0f;
 }
 
+/* The subtitle text of each sound name ("" without one), read once: every play of a sound opened
+   subtitles/<name>.txt (and subtitles/<stem>.txt) again, twice for the sounds without one, nearly all of them. On
+   Android an open that misses the paks scans directories for the file's case: each shot of a weapon paid for two.
+   Emptied with the sounds (S_Shutdown). */
+static std::unordered_map<std::string, std::string> g_subtitles;
+
 static void SDL_CheckForSubtitle(const char* name, MIX_Audio* audio)
 {
     if (!name || !name[0] || !ai.FS_FOpenFile || !ai.FS_Read || !ai.FS_FCloseFile ||
@@ -943,6 +950,15 @@ static void SDL_CheckForSubtitle(const char* name, MIX_Audio* audio)
 
     const char* base = std::strrchr(name, '/');
     base = base ? base + 1 : name;
+
+    const auto cached = g_subtitles.find(base);
+    if (cached != g_subtitles.end())
+    {
+        if (!cached->second.empty())
+            ai.SCR_SubtitlePrint((char*)cached->second.c_str(), SDL_AudioDurationSeconds(audio));
+        return;
+    }
+    std::string& subtitle = g_subtitles[base];
 
     char subtitle_path[1024];
     int written = std::snprintf(subtitle_path, sizeof(subtitle_path),
@@ -980,6 +996,7 @@ static void SDL_CheckForSubtitle(const char* name, MIX_Audio* audio)
     ai.FS_Read(text, read_len, file);
     ai.FS_FCloseFile(file);
 
+    subtitle = text;
     if (text[0] != '\0')
         ai.SCR_SubtitlePrint(text, SDL_AudioDurationSeconds(audio));
 }
@@ -1308,6 +1325,7 @@ extern "C" DK_AUDIO_DLL_EXPORT void S_Shutdown(void)
     for (sdl_music_t* music : g_music)
         SDL_FreeMusic(music);
     g_music.clear();
+    g_subtitles.clear();
 
     if (g_mixer)
     {

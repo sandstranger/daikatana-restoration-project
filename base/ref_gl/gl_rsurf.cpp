@@ -73,6 +73,222 @@ void R_BuildLightMap (msurface_t *pSurf, byte *dest, int stride);
 
 static void GL_RenderLightmappedPoly( msurface_t *pSurf );
 
+/*
+=============================================================
+
+	LIGHTMAP UPDATES
+
+A surface lit by a dynamic light, or whose light style changed, had its lightmap rebuilt and uploaded
+(glTexSubImage2D) just before it was drawn: between the frame's draws, into a lightmap page (or the scratch page 0)
+that earlier draws of the same frame read. A tiler (Mali, Adreno, PowerVR) can't change a texture under queued draws:
+the driver copies the whole page for each such upload. The Ion Blaster's glowing bolts made hundreds of them a frame,
+13 fps on a Mali-G57 (60 with gl_dynamic 0).
+
+R_UpdateLightmaps rebuilds the lightmaps of the frame's world surfaces (R_RecursiveWorldNode collects them now,
+R_DrawWorldSurfaces draws them after) and of the brush models before the first draw, into a CPU copy of the pages,
+and uploads each changed page once: the rows its surfaces cover. A surface's own page now takes its dynamic light
+too; lightmap_dlit rebuilds it when the light goes. A surface drawn without that pass (a brush model in a view
+without the world) is updated where it is drawn, as before.
+
+=============================================================
+*/
+
+// the lightmap pages as uploaded (LM_UploadBlock), and the rows of each changed since (bottom 0: none)
+static byte		lm_pages[MAX_LIGHTMAPS][BLOCK_WIDTH*BLOCK_HEIGHT*LIGHTMAP_BYTES];
+static int		lm_dirty_top[MAX_LIGHTMAPS];
+static int		lm_dirty_bottom[MAX_LIGHTMAPS];
+
+// R_RecursiveWorldNode's visible world surfaces of the frame, front to back
+static msurface_t	**r_world_surfaces;
+static int			r_world_surface_count;
+static int			r_world_surface_max;
+
+static void LM_UploadDirtyRows( int page )
+{
+	const int top = lm_dirty_top[page];
+	const int bottom = lm_dirty_bottom[page];
+
+	if( bottom == 0 )
+		return;
+
+	lm_dirty_bottom[page] = 0;
+
+	// whole rows: one contiguous block of the page, no GL_UNPACK_ROW_LENGTH
+	GL_Bind( gl_state.lightmap_textures + page );
+	qglTexSubImage2D( GL_TEXTURE_2D, 0,
+					  0, top,
+					  BLOCK_WIDTH, bottom - top,
+					  GL_LIGHTMAP_FORMAT,
+					  GL_UNSIGNED_BYTE,
+					  lm_pages[page] + top * BLOCK_WIDTH * LIGHTMAP_BYTES );
+}
+
+/*
+** R_RebuildSurfaceLightmap: once a frame, the surface's lightmap rebuilt into its page's copy when its light
+** changed (the old per-draw test); returns whether it was (its rows then wait for LM_UploadDirtyRows)
+*/
+static qboolean R_RebuildSurfaceLightmap( msurface_t *pSurf )
+{
+	int			map, page, tmax;
+	qboolean	style_changed, dlit;
+
+	if( pSurf->lightmapframe == r_framecount )
+		return false;
+	pSurf->lightmapframe = r_framecount;
+
+	// no lightmap (GL_CreateSurfaceLightmap skips these)
+	if( ( pSurf->texinfo->flags & ( SURF_SKY | SURF_FULLBRIGHT ) ) || ( pSurf->texinfo->flags == SURF_FOGPLANE ) )
+		return false;
+
+	page = pSurf->lightmaptexturenum;
+	if( page <= 0 || page >= MAX_LIGHTMAPS )
+		return false;
+
+	for( map = 0; map < MAXLIGHTMAPS && pSurf->styles[map] != 255; map++ )
+	{
+		if( r_newrefdef.lightstyles[pSurf->styles[map]].white != pSurf->cached_light[map] )
+			break;
+	}
+	style_changed = ( map < MAXLIGHTMAPS ) && ( pSurf->styles[map] != 255 );
+	dlit = ( pSurf->dlightframe == r_framecount );
+
+	if( ( style_changed || dlit ) && gl_dynamic->value )
+	{
+		R_BuildLightMap( pSurf, lm_pages[page] + ( pSurf->light_t * BLOCK_WIDTH + pSurf->light_s ) * LIGHTMAP_BYTES,
+						 BLOCK_WIDTH * LIGHTMAP_BYTES );
+
+		if( !dlit && ( pSurf->styles[map] >= 32 || pSurf->styles[map] == 0 ) )
+		{
+			// a switched light: its new state is the surface's light from now on
+			R_SetCacheState( pSurf );
+			pSurf->lightmap_dlit = false;
+		}
+		else
+		{
+			// a dynamic light, or a flickering style (rebuilt every frame it changes)
+			pSurf->lightmap_dlit = true;
+		}
+	}
+	else if( pSurf->lightmap_dlit )
+	{
+		// the light is gone: the surface's own light back
+		R_BuildLightMap( pSurf, lm_pages[page] + ( pSurf->light_t * BLOCK_WIDTH + pSurf->light_s ) * LIGHTMAP_BYTES,
+						 BLOCK_WIDTH * LIGHTMAP_BYTES );
+		pSurf->lightmap_dlit = dlit;
+	}
+	else
+	{
+		return false;
+	}
+
+	tmax = ( pSurf->extents[1] >> 4 ) + 1;
+	if( lm_dirty_bottom[page] == 0 )
+	{
+		lm_dirty_top[page] = pSurf->light_t;
+		lm_dirty_bottom[page] = pSurf->light_t + tmax;
+	}
+	else
+	{
+		if( pSurf->light_t < lm_dirty_top[page] )
+			lm_dirty_top[page] = pSurf->light_t;
+		if( pSurf->light_t + tmax > lm_dirty_bottom[page] )
+			lm_dirty_bottom[page] = pSurf->light_t + tmax;
+	}
+	return true;
+}
+
+// where a surface is drawn: normally a no-op, R_UpdateLightmaps did it before the frame's first draw
+static void R_UpdateSurfaceLightmap( msurface_t *pSurf )
+{
+	if( R_RebuildSurfaceLightmap( pSurf ) )
+		LM_UploadDirtyRows( pSurf->lightmaptexturenum );
+}
+
+/*
+** R_UpdateLightmaps: before the world's first draw, the lightmaps of the visible world surfaces and of the brush
+** models drawn after it (the same cull and light marking as R_DrawBrushModel), each changed page uploaded once
+*/
+static void R_UpdateLightmaps( void )
+{
+	int			i, k;
+	entity_t	*e;
+	model_t		*m;
+	msurface_t	*pSurf;
+	dlight_t	*lt;
+	CVector		bbox[2];
+
+	if( r_fullbright->value )
+		return;
+
+	for( i = 0; i < r_world_surface_count; i++ )
+	{
+		R_RebuildSurfaceLightmap( r_world_surfaces[i] );
+	}
+
+	if( r_drawentities->value && r_drawbmodels && r_drawbmodels->value )
+	{
+		for( i = 0; i < r_newrefdef.num_entities; i++ )
+		{
+			e = &r_newrefdef.entities[i];
+			if( e->flags & RF_SPOTLIGHT )
+				continue;
+
+			m = (model_t *)e->model;
+			if( !m || m->type != mod_brush || m->registration_sequence != registration_sequence ||
+				m->nummodelsurfaces == 0 )
+			{
+				continue;
+			}
+
+			if( e->angles.x || e->angles.y || e->angles.z )
+			{
+				bbox[0].x = e->origin.x - m->radius;
+				bbox[0].y = e->origin.y - m->radius;
+				bbox[0].z = e->origin.z - m->radius;
+				bbox[1].x = e->origin.x + m->radius;
+				bbox[1].y = e->origin.y + m->radius;
+				bbox[1].z = e->origin.z + m->radius;
+			}
+			else
+			{
+				bbox[0] = e->origin + m->mins;
+				bbox[1] = e->origin + m->maxs;
+			}
+			if( R_CullBox( bbox[0], bbox[1] ) )
+				continue;
+
+			if( !gl_flashblend->value )
+			{
+				lt = r_newrefdef.dlights;
+				for( k = 0; k < r_newrefdef.num_dlights; k++, lt++ )
+				{
+					R_MarkLights( lt, 1 << k, m->nodes + m->firstnode );
+				}
+			}
+
+			pSurf = &m->surfaces[m->firstmodelsurface];
+			for( k = 0; k < m->nummodelsurfaces; k++, pSurf++ )
+			{
+				if( !( pSurf->texinfo->flags & SURF_NODRAW ) )
+					R_RebuildSurfaceLightmap( pSurf );
+			}
+		}
+	}
+
+	for( i = 1; i < gl_lms.current_lightmap_texture && i < MAX_LIGHTMAPS; i++ )
+	{
+		LM_UploadDirtyRows( i );
+	}
+}
+
+void R_SurfacesShutdown( void )
+{
+	free( r_world_surfaces );
+	r_world_surfaces = NULL;
+	r_world_surface_count = 0;
+	r_world_surface_max = 0;
+}
+
 void DrawGLPolyChain( msurface_t *pSurf, float soffset, float toffset );
 void DrawSubdividedLightmaps( msurface_t *pSurf, float soffset, float toffset );
 int R_TranslateAlphaSurface (entity_t *pent);
@@ -900,9 +1116,7 @@ R_RenderBrushPoly
 */
 void R_RenderBrushPoly( msurface_t *pSurf )
 {
-	int			maps;
 	image_t		*image;
-	qboolean is_dynamic = false;
 
 	image = R_TextureAnimation( pSurf->texinfo );
 
@@ -954,66 +1168,13 @@ void R_RenderBrushPoly( msurface_t *pSurf )
 		return;
 	}
 
-	/*
-	** check for lightmap modification
-	*/
+	// normally done before the frame's first draw (R_UpdateLightmaps); a surface it missed is updated here. The
+	// surface's own page takes its dynamic light: no more scratch page 0 (gl_lms.lightmap_surfaces[0])
+	R_UpdateSurfaceLightmap( pSurf );
 
-	for ( maps = 0; maps < MAXLIGHTMAPS && pSurf->styles[maps] != 255; maps++ )
-	{
-		if ( r_newrefdef.lightstyles[pSurf->styles[maps]].white != pSurf->cached_light[maps] )
-			goto dynamic;
-	}
+	pSurf->lightmapchain = gl_lms.lightmap_surfaces[pSurf->lightmaptexturenum];
+	gl_lms.lightmap_surfaces[pSurf->lightmaptexturenum] = pSurf;
 
-	// dynamic this frame or dynamic previously
-	if ( ( pSurf->dlightframe == r_framecount ) )
-	{
-dynamic:
-		if ( gl_dynamic->value )
-		{
-			if( ( pSurf->texinfo->flags != SURF_FOGPLANE ) )
-			{
-				is_dynamic = true;
-			}
-		}
-	}
-
-	if ( is_dynamic )
-	{
-		// the dlight test first: after a loop over every style (maps == MAXLIGHTMAPS) the surface is here only
-		// for a dlight this frame, and styles[MAXLIGHTMAPS] (past the array) was read for nothing
-		if ( ( pSurf->dlightframe != r_framecount ) && ( pSurf->styles[maps] >= 32 || pSurf->styles[maps] == 0 ) )
-		{
-			unsigned	temp[34*34];
-			int			smax, tmax;
-
-			smax = (pSurf->extents[0]>>4)+1;
-			tmax = (pSurf->extents[1]>>4)+1;
-
-			R_BuildLightMap( pSurf, (byte *)temp, smax*4 );
-			R_SetCacheState( pSurf );
-
-			GL_Bind( gl_state.lightmap_textures + pSurf->lightmaptexturenum );
-
-			qglTexSubImage2D( GL_TEXTURE_2D, 0,
-							  pSurf->light_s, pSurf->light_t, 
-							  smax, tmax, 
-							  GL_LIGHTMAP_FORMAT, 
-							  GL_UNSIGNED_BYTE, temp );
-
-			pSurf->lightmapchain = gl_lms.lightmap_surfaces[pSurf->lightmaptexturenum];
-			gl_lms.lightmap_surfaces[pSurf->lightmaptexturenum] = pSurf;
-		}
-		else
-		{
-			pSurf->lightmapchain = gl_lms.lightmap_surfaces[0];
-			gl_lms.lightmap_surfaces[0] = pSurf;
-		}
-	}
-	else
-	{
-		pSurf->lightmapchain = gl_lms.lightmap_surfaces[pSurf->lightmaptexturenum];
-		gl_lms.lightmap_surfaces[pSurf->lightmaptexturenum] = pSurf;
-	}
 	GL_TexEnv (GL_REPLACE);
 }
 
@@ -1514,9 +1675,7 @@ void DrawTextureChains (void)
 static void GL_RenderLightmappedPoly( msurface_t *pSurf )
 {
 	int			i, nv = pSurf->polys->numverts;
-	int			map;
 	image_t		*image = R_TextureAnimation( pSurf->texinfo );
-	qboolean	is_dynamic = false;
 	unsigned	lmtex = pSurf->lightmaptexturenum;
 	glpoly_t	*pPoly;
 	float		fScroll = FLOWING_SPEED;
@@ -1526,127 +1685,12 @@ static void GL_RenderLightmappedPoly( msurface_t *pSurf )
 		return;
 	}
 
-	for ( map = 0; map < MAXLIGHTMAPS && pSurf->styles[map] != 255; map++ )
-	{
-		if ( r_newrefdef.lightstyles[pSurf->styles[map]].white != pSurf->cached_light[map] )
-			goto dynamic;
-	}
-
-	// dynamic this frame or dynamic previously
-	if ( ( pSurf->dlightframe == r_framecount ) )
-	{
-dynamic:
-		if ( gl_dynamic->value )
-		{
-			if( ( pSurf->texinfo->flags != SURF_FOGPLANE ) )
-			{
-				is_dynamic = true;
-			}
-		}
-	}
+	// normally done before the frame's first draw (R_UpdateLightmaps); a surface it missed is updated here. The
+	// surface's own page takes its dynamic light, no more uploads into the scratch page 0 between the draws
+	R_UpdateSurfaceLightmap( pSurf );
 
 	c_brush_polys++;
 
-	if ( is_dynamic )
-	{
-		unsigned	temp[128*128];
-		int			smax, tmax;
-
-		// the dlight test first: after a loop over every style (map == MAXLIGHTMAPS) the surface is here only
-		// for a dlight this frame, and styles[MAXLIGHTMAPS] (past the array) was read for nothing
-		if ( ( pSurf->dlightframe != r_framecount ) && ( pSurf->styles[map] >= 32 || pSurf->styles[map] == 0 ) )
-		{
-			smax = ( pSurf->extents[0] >> 4 )+1;
-			tmax = ( pSurf->extents[1] >> 4 )+1;
-
-			R_BuildLightMap( pSurf, (byte *)temp, smax*4 );
-			R_SetCacheState( pSurf );
-
-			GL_MBind( GL_TEXTURE1_SGIS, gl_state.lightmap_textures + pSurf->lightmaptexturenum );
-
-			lmtex = pSurf->lightmaptexturenum;
-
-			qglTexSubImage2D( GL_TEXTURE_2D, 0,
-							  pSurf->light_s, pSurf->light_t, 
-							  smax, tmax, 
-							  GL_LIGHTMAP_FORMAT, 
-							  GL_UNSIGNED_BYTE, temp );
-
-		}
-		else
-		{
-			smax = ( pSurf->extents[0] >> 4 ) + 1;
-			tmax = ( pSurf->extents[1] >> 4 ) + 1;
-
-			R_BuildLightMap( pSurf, (byte *)temp, smax*4 );
-
-			GL_MBind( GL_TEXTURE1_SGIS, gl_state.lightmap_textures + 0 );
-
-			lmtex = 0;
-
-			qglTexSubImage2D( GL_TEXTURE_2D, 0,
-							  pSurf->light_s, pSurf->light_t, 
-							  smax, tmax, 
-							  GL_LIGHTMAP_FORMAT, 
-							  GL_UNSIGNED_BYTE, temp );
-
-		}
-
-		GL_MBind( GL_TEXTURE0_SGIS, image->texnum );
-		GL_MBind( GL_TEXTURE1_SGIS, gl_state.lightmap_textures + lmtex );
-
-		R_TextureFilterBeginLightmapped(image, 128.0f, 128.0f);
-
-		if( pSurf->flags & ( SURF_DRAWFOG | SURF_DRAWTURB ) && !( pSurf->texinfo->flags & SURF_FLOWING ) )
-		{
-			for( pPoly = pSurf->polys; pPoly; pPoly = pPoly->next )
-			{
-				qglBegin( GL_TRIANGLE_FAN );
-				for (i=0 ; i< pPoly->numverts; i++)
-				{
-
-					qglMTexCoord2fSGIS( GL_TEXTURE0_SGIS, pPoly->s1[i] / image->width, pPoly->t1[i]  / image->height );
-					qglMTexCoord2fSGIS( GL_TEXTURE1_SGIS, pPoly->s2[i], pPoly->t2[i]);
-					qglVertex3fv( pPoly->verts[i] );
-				}
-				qglEnd();
-			}
-		}
-		else
-		{
-			if( pSurf->texinfo->flags & SURF_FLOWING )
-			{
-				for( pPoly = pSurf->polys; pPoly; pPoly = pPoly->chain )
-				{
-					qglBegin( GL_POLYGON );
-					for (i=0 ; i< nv; i++)
-					{
-
-						qglMTexCoord2fSGIS( GL_TEXTURE0_SGIS, pPoly->s1[i] - fScroll, pPoly->t1[i]);
-						qglMTexCoord2fSGIS( GL_TEXTURE1_SGIS, pPoly->s2[i], pPoly->t2[i]);
-						qglVertex3fv( pPoly->verts[i] );
-					}
-					qglEnd();
-				}
-			}
-			else
-			{
-				for( pPoly = pSurf->polys; pPoly; pPoly = pPoly->chain )
-				{
-					qglBegin( GL_POLYGON );
-					for (i=0 ; i< nv; i++)
-					{
-
-						qglMTexCoord2fSGIS( GL_TEXTURE0_SGIS, pPoly->s1[i], pPoly->t1[i]);
-						qglMTexCoord2fSGIS( GL_TEXTURE1_SGIS, pPoly->s2[i], pPoly->t2[i]);
-						qglVertex3fv( pPoly->verts[i] );
-					}
-					qglEnd();
-				}
-			}
-		}
-	}
-	else
 	{
 		GL_MBind( GL_TEXTURE0_SGIS, image->texnum );
 		GL_MBind( GL_TEXTURE1_SGIS, gl_state.lightmap_textures + lmtex );
@@ -2409,7 +2453,6 @@ void R_RecursiveWorldNode (mnode_t *node)
 	msurface_t	*pSurf, **mark;
 	mleaf_t		*pleaf;
 	float		dot;
-	image_t		*image;
 
 	if (node->contents == CONTENTS_SOLID)
 		return;		// solid
@@ -2493,7 +2536,7 @@ void R_RecursiveWorldNode (mnode_t *node)
 // recurse down the children, front side first
 	R_RecursiveWorldNode( node->children[side] );
 
-	// draw stuff
+	// the visible surfaces, in this order: R_DrawWorldSurfaces draws them after R_UpdateLightmaps
 	for( c = node->numsurfaces, pSurf = r_worldmodel->surfaces + node->firstsurface; c ; c--, pSurf++ )
 	{
 		if( pSurf->texinfo->flags & SURF_NODRAW )
@@ -2504,6 +2547,31 @@ void R_RecursiveWorldNode (mnode_t *node)
 
 		if ( ( pSurf->flags & SURF_PLANEBACK ) != sidebit )
 			continue;		// wrong side
+
+		// a surface is in one node, the traversal crosses a node once: numsurfaces is enough
+		r_world_surfaces[r_world_surface_count++] = pSurf;
+	}
+
+	// recurse down the back side
+	R_RecursiveWorldNode( node->children[!side] );
+}
+
+/*
+================
+R_DrawWorldSurfaces
+
+R_RecursiveWorldNode's surfaces, in its order (it drew them as it found them)
+================
+*/
+static void R_DrawWorldSurfaces( void )
+{
+	int			i;
+	msurface_t	*pSurf;
+	image_t		*image;
+
+	for( i = 0; i < r_world_surface_count; i++ )
+	{
+		pSurf = r_world_surfaces[i];
 
 		if( gl_drawflat->value == 1 )
 		{
@@ -2561,9 +2629,6 @@ void R_RecursiveWorldNode (mnode_t *node)
 			}
 		}
 	}
-
-	// recurse down the back side
-	R_RecursiveWorldNode( node->children[!side] );
 }
 
 
@@ -2648,7 +2713,25 @@ void R_DrawWorld (void)
 		GL_SetTexturePalette( NULL, FALSE );
 	}
 
+	if( r_world_surface_max < r_worldmodel->numsurfaces )
+	{
+		free( r_world_surfaces );
+		r_world_surface_max = r_worldmodel->numsurfaces;
+		r_world_surfaces = (msurface_t **)malloc( r_world_surface_max * sizeof( *r_world_surfaces ) );
+		if( !r_world_surfaces )
+		{
+			r_world_surface_max = 0;
+			ri.Sys_Error( ERR_FATAL, "R_DrawWorld: out of memory for %d surfaces", r_worldmodel->numsurfaces );
+		}
+	}
+	r_world_surface_count = 0;
+
 	R_RecursiveWorldNode (r_worldmodel->nodes);
+
+	// every lightmap change of the frame before its first draw (see LIGHTMAP UPDATES)
+	R_UpdateLightmaps();
+
+	R_DrawWorldSurfaces();
 
 	R_DrawFogSurfaces();
 	/*
@@ -2804,6 +2887,10 @@ static void LM_UploadBlock( qboolean dynamic )
 	}
 	else
 	{
+		// the page's copy, rebuilt in place by R_RebuildSurfaceLightmap
+		memcpy( lm_pages[texture], gl_lms.lightmap_buffer, sizeof( lm_pages[texture] ) );
+		lm_dirty_bottom[texture] = 0;
+
 		qglTexImage2D( GL_TEXTURE_2D, 
 					   0, 
 					   gl_lms.internal_format,

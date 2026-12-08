@@ -818,6 +818,8 @@ void Mod_LoadFaces (lump_t *l)
 		out->plane = loadmodel->planes + planenum;
 		
 		out->nNumSurfSprites = 0;
+		out->lightmapframe = 0;
+		out->lightmap_dlit = false;
 
 		ti = LittleShort (in->texinfo);
 		if (ti < 0 || ti >= loadmodel->numtexinfo)

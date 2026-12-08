@@ -419,6 +419,7 @@ void R_DrawAlphaSurfaces (void);
 void R_DrawMidTextures (void);
 void R_DrawFullbrightSurfaces(void);
 void R_RenderBrushPoly( msurface_t *pSurf );
+void R_SurfacesShutdown( void );
 void R_InitParticles();// SCG[6/18/99]: 
 void R_InitNoTexture();// SCG[6/18/99]: 
 

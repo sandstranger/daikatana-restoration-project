@@ -738,7 +738,7 @@ void SCR_SubtitlePrint(char* str, float msg_time)
 	if (str != NULL)
 	{
 		strncpy(scr_subtitle_str, str, sizeof(scr_subtitle_str) - 1);
-		Com_Printf(str);
+		Com_Printf("%s", str);	// the text, not a format: a % in a subtitle read past the arguments
 		Con_ClearNotify();
 	}
 	else
