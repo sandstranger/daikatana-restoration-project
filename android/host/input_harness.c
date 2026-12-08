@@ -16,6 +16,8 @@
  *   key <scancode name> down|up|tap     (SDL_GetScancodeFromName: "W", "Grave", "Return", "Up", "Left Ctrl", ...)
  *   type <text>                          taps of the keys of the text (letters, digits, space, - _ . / ;)
  *   mmove <dx> <dy>    mbutton <1|2|3> down|up|tap    wheel <n>
+ *   mtap <x> <y>                         a tap as SDL turns a touch into the mouse: the cursor jumps to (x, y) and
+ *                                        the left button goes down in the same batch of events, up 2 frames later
  *   padattach    paddetach    padaxis <0..5> <-32768..32767>    padbutton <0..14> down|up|tap
  *   log <text>
  * A tap's release comes 2 frames later. Every step is logged to stderr ("[input] ...").
@@ -254,6 +256,17 @@ static void run_step(SDL_Window *window, const step_t *s)
         if (mouse_y < 0) mouse_y = 0;
         if (window)
             SDL_WarpMouseInWindow(window, mouse_x, mouse_y);
+    }
+    else if (!strcmp(s->cmd, "mtap"))
+    {
+        float x = mouse_x, y = mouse_y;
+        sscanf(s->args, "%f %f", &x, &y);
+        mouse_x = x;
+        mouse_y = y;
+        if (window)
+            SDL_WarpMouseInWindow(window, mouse_x, mouse_y);
+        send_button(window, 1, true);
+        later(1, 1);
     }
     else if (!strcmp(s->cmd, "mbutton"))
     {

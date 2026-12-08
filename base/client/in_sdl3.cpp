@@ -285,10 +285,15 @@ static void IN_ApplyDefaultGamepadBinds(bool force)
 }
 
 #ifdef __ANDROID__
-/* The launcher's on-screen buttons send these keys (its Daikatana layout, DaikatanaControlsLayout.kt). They are
- * bound once, the first time the game runs on Android (in_android_defaults, saved with the config), together with
- * the gamepad's keys and free look for the touch camera: afterwards the game's own menus change them for good. */
-#define IN_ANDROID_DEFAULTS_VERSION 1
+/* The launcher's on-screen buttons send the game's own keys (data/default_keys.cfg; its Daikatana layout,
+ * DaikatanaControlsLayout.kt): a keyboard and the game's key menu mean the same. These are bound once, the first
+ * time the game runs on Android (in_android_defaults, saved with the config), together with the gamepad's keys and
+ * free look for the touch camera: afterwards the game's own menus change them for good.
+ * Version 2: version 1 had moved them onto other keys (e use, q swap, Tab/[/]/Enter the HUD, F1-F5 the sidekicks,
+ * x the scoreboard): over the game's weapon keys (q, e, the wheel the other way round) and its save and load (F2,
+ * F3). Those keys get their meanings back; default_keys.cfg's [ ] (inv_prev, inv_next) and k (hud_previous) name
+ * commands the game no longer has: [ ] and k the HUD's. */
+#define IN_ANDROID_DEFAULTS_VERSION 2
 
 static void IN_ApplyAndroidDefaults(void)
 {
@@ -298,13 +303,14 @@ static void IN_ApplyAndroidDefaults(void)
         const char *command;
     } touch_binds[] =
     {
+        // the layout's buttons
         { K_CTRL,       "+attack" },
         { K_SPACE,      "+moveup" },
         { 'c',          "+movedown" },
-        { 'e',          "+use" },
+        { K_ENTER,      "+use" },
         { K_SHIFT,      "+speed" },
-        { K_MWHEELUP,   "weapnext" },
-        { K_MWHEELDOWN, "weapprev" },
+        { K_MWHEELDOWN, "weapnext" },
+        { K_MWHEELUP,   "weapprev" },
         { '1',          "weapon_select_1" },
         { '2',          "weapon_select_2" },
         { '3',          "weapon_select_3" },
@@ -312,17 +318,29 @@ static void IN_ApplyAndroidDefaults(void)
         { '5',          "weapon_select_5" },
         { '6',          "weapon_select_6" },
         { '7',          "weapon_select_7" },
-        { K_TAB,        "hud_cycle" },
+        { 'o',          "hud_cycle" },
+        { 'k',          "hud_prev" },
+        { 'l',          "hud_next" },
+        { ';',          "hud_use" },
+        { 'p',          "sidekick_swap" },
+        { 'f',          "sidekick_come" },
+        { 'v',          "sidekick_stay" },
+        { 'm',          "sidekick_attack" },
+        { 'g',          "sidekick_get" },
+        // (default_keys.cfg binds it, then gives the key to noclip: the cheat stays in the console)
+        { 'n',          "sidekick_backoff" },
+        { K_TAB,        "scoreboard" },
+        { K_F2,         "save" },
+        { K_F3,         "load" },
+        // version 1's keys, back to the game's
+        { 'e',          "weapprev" },
+        { 'q',          "weapnext" },
         { '[',          "hud_prev" },
         { ']',          "hud_next" },
-        { K_ENTER,      "hud_use" },
-        { 'q',          "sidekick_swap" },
-        { K_F1,         "sidekick_come" },
-        { K_F2,         "sidekick_stay" },
-        { K_F3,         "sidekick_attack" },
-        { K_F4,         "sidekick_get" },
-        { K_F5,         "sidekick_backoff" },
-        { 'x',          "scoreboard" },
+        { 'x',          "" },
+        { K_F1,         "" },
+        { K_F4,         "" },
+        { K_F5,         "" },
     };
     cvar_t *applied = Cvar_Get("in_android_defaults", "0", CVAR_ARCHIVE);
     int i;
@@ -807,6 +825,17 @@ static void IN_SyncGamepads(void)
     IN_OpenFirstGamepad();
 }
 
+/* The menus' cursor where the mouse is, in the order of the events: the buttons act on the position DKM has
+   (DKM_MouseDown captures the button under it, DKM_MouseUp presses it if still over it). It was only read once a
+   frame, after the events (IN_MouseMoveMenu, from the frame's usercmd): a tap's motion and press come in one batch,
+   so a tap pressed where the previous one had been and released over the new button - the first tap on a button
+   only moved the cursor there. */
+static void IN_MenuCursorAt(float x, float y)
+{
+    if (cls.key_dest == key_menu)
+        DKM_MousePos((int)x, (int)y);
+}
+
 static void IN_PumpEventsInternal(void)
 {
     SDL_Event event;
@@ -824,10 +853,17 @@ static void IN_PumpEventsInternal(void)
             IN_KeyEvent(&event.key);
             break;
 
+        case SDL_EVENT_MOUSE_MOTION:
+            if (!SDL_GetWindowRelativeMouseMode(g_sdl_window))
+                IN_MenuCursorAt(event.motion.x, event.motion.y);
+            break;
+
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         {
             int index;
             int mask;
+            if (!SDL_GetWindowRelativeMouseMode(g_sdl_window))
+                IN_MenuCursorAt(event.button.x, event.button.y);
             switch (event.button.button)
             {
             case SDL_BUTTON_LEFT:   index = 0; break;
@@ -849,6 +885,8 @@ static void IN_PumpEventsInternal(void)
         {
             int index;
             int mask;
+            if (!SDL_GetWindowRelativeMouseMode(g_sdl_window))
+                IN_MenuCursorAt(event.button.x, event.button.y);
             switch (event.button.button)
             {
             case SDL_BUTTON_LEFT:   index = 0; break;
@@ -1575,8 +1613,13 @@ void IN_Frame(void)
         cls.key_dest == key_console ||
         cls.key_dest == key_menu)
     {
+#ifndef __ANDROID__
         if (Cvar_VariableValue("vid_fullscreen") == 0)
+#endif
         {
+            /* Android (always "fullscreen", the PC config says vid_fullscreen 1): the relative mode in a level only,
+               as Doom 64's. In it SDL does not put the cursor where the finger is - a menu tap would not be a click
+               at the finger (the launcher sends taps as absolute touches there) */
             IN_DeactivateMouse();
             return;
         }

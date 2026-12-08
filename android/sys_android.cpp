@@ -49,7 +49,9 @@ static std::atomic<int> g_mouseCursorCanBeDrawn{0};
 
 static void Sys_UpdateLauncherQueries(void)
 {
-    const bool inGame = cls.state == ca_active && cl.refresh_prepped && cls.key_dest == key_game;
+    // the on-screen controls in a level whenever no menu is up: over the console and the chat line too, as FTEQW's
+    // (they hid with the console the console button opened: no keyboard to type with, no button to close it)
+    const bool inGame = cls.state == ca_active && cl.refresh_prepped && cls.key_dest != key_menu;
     g_showScreenControls.store(inGame ? 1 : 0, std::memory_order_relaxed);
     // the menus are driven by the mouse: the launcher turns taps into clicks there
     g_invokeMouseButtonsEvents.store(inGame ? 0 : 1, std::memory_order_relaxed);
