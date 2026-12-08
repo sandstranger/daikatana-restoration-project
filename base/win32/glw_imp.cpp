@@ -414,6 +414,27 @@ void RImp_Shutdown(void)
 {
 #ifdef __ANDROID__
     SDL_RemoveEventWatch(RImp_AndroidResizeWatch, NULL);
+
+    /* Android: a working window and its GL context stay for the next RImp_Init - vid_restart (a video setting
+       applied, the brightness: the textures are made again with the new gamma) reloads this library and started a
+       new window and context. There is one window, the activity's surface, and gl4es / NG-GL4ES keep their state for
+       the context they started with: the new one drew nothing, a black screen after "Apply". SDL keeps both current
+       across the reload (RImp_AndroidKeptWindow); the process ends with exit(), which does not need them gone. */
+    if (glw_state.window != NULL && glw_state.context != NULL)
+    {
+        if (ri.Vid_SetSDLWindow != NULL)
+            ri.Vid_SetSDLWindow(NULL);
+        if (glw_state.log_fp)
+        {
+            fclose(glw_state.log_fp);
+            glw_state.log_fp = NULL;
+        }
+        glw_state.window = NULL;
+        glw_state.context = NULL;
+        glw_state.sdl_video_initialized = false;   // the video subsystem stays with them
+        gl_state.fullscreen = false;
+        return;
+    }
 #endif
 #ifdef _WIN32
     wglGetProcAddressProc = NULL;
@@ -453,6 +474,53 @@ void RImp_Shutdown(void)
     gl_state.fullscreen = false;
 }
 
+#ifdef __ANDROID__
+/* The window and GL context RImp_Shutdown kept (vid_restart): still current, SDL's own. The renderer starts again in
+   them - its textures, programs and buffers are made anew by R_Init - instead of in a new window and context. */
+static qboolean RImp_AndroidKeptWindow(void)
+{
+    SDL_Window* window = SDL_GL_GetCurrentWindow();
+    SDL_GLContext context = SDL_GL_GetCurrentContext();
+    int multisample_buffers = 0;
+    int multisample_samples = 0;
+
+    if (window == NULL || context == NULL)
+        return false;
+
+    glw_state.window = window;
+    glw_state.context = context;
+    glw_state.sdl_video_initialized = false;
+
+    SDL_GL_GetAttribute(SDL_GL_MULTISAMPLEBUFFERS, &multisample_buffers);
+    SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &multisample_samples);
+    if (!multisample_buffers || (multisample_samples != 2 && multisample_samples != 4 && multisample_samples != 8))
+        multisample_samples = 0;
+    glw_state.msaa_samples = multisample_samples;
+    if (r_msaa_samples != NULL)
+    {
+        r_msaa_samples->value = (float)multisample_samples;
+        r_msaa_samples->modified = false;
+    }
+
+    glw_state.color_bits = RImp_GetBitDepth();
+    glw_state.depth_bits = RImp_GetZDepth();
+    gl_state.fullscreen = true;
+    gl_state.stereo_enabled = false;
+
+    if (ri.Vid_SetSDLWindow != NULL)
+        ri.Vid_SetSDLWindow(glw_state.window);
+    if (gl_swapinterval != NULL)
+        RImp_SetSwapInterval((int)gl_swapinterval->value);
+
+    __atomic_store_n(&g_androidPendingHeight, 0, __ATOMIC_RELAXED);
+    SDL_AddEventWatch(RImp_AndroidResizeWatch, NULL);
+
+    ri.Con_Printf(PRINT_ALL, "...OpenGL ES context and window kept (%s)\n",
+        DK_Android_UseGLES2() ? "gl4es" : "NG-GL4ES");
+    return true;
+}
+#endif
+
 /*
 ** RImp_Init
 */
@@ -472,6 +540,11 @@ qboolean RImp_Init(void* unused_hinstance, void* unused_wndproc)
     memset(&glw_state, 0, sizeof(glw_state));
     glw_state.allowdisplaydepthchange = false;
     glw_state.mcd_accelerated = true;
+
+#ifdef __ANDROID__
+    if (RImp_AndroidKeptWindow())
+        return true;
+#endif
 
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
     {
