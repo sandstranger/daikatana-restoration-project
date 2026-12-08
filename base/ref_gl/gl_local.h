@@ -4,7 +4,7 @@
 #pragma warning(disable : 4136)     // X86
 #pragma warning(disable : 4051)     // ALPHA
 
-#if defined(_WIN32) || defined(__ANDROID__)
+#if defined(_WIN32) || defined(DK_POSIX_PORT)
 #  include <windows.h>
 #endif
 

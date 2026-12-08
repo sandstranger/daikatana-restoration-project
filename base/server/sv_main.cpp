@@ -97,7 +97,7 @@ char	*SV_StatusString (void)
 		if (cl->state == cs_connected || cl->state == cs_spawned )
 		{
 			Com_sprintf (player, sizeof(player), "%i %i \"%s\"\n", 
-				cl->edict->client->ps.stats[STAT_FRAGS], cl->ping, cl->name);
+				(int)cl->edict->client->ps.stats[STAT_FRAGS], cl->ping, cl->name);
 			playerLength = strlen(player);
 			if (statusLength + playerLength >= sizeof(status) )
 				break;		// can't hold any more
@@ -208,7 +208,7 @@ void players_callback(char *outbuf, int maxlen, void *userdata)
 		if (cl->state == cs_connected || cl->state == cs_spawned )
 		{
 			Com_sprintf (keyvalue, sizeof(keyvalue), "\\player_%d\\%s\\frags_%d\\%d\\ping_%d\\%d", 
-                j, cl->name, j, cl->edict->client->ps.stats[STAT_FRAGS],j, cl->ping);
+                j, cl->name, j, (int)cl->edict->client->ps.stats[STAT_FRAGS],j, cl->ping);
             j++;
     		strncat(outbuf, keyvalue,maxlen);
 		}

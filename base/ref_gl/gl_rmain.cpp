@@ -2131,7 +2131,7 @@ int R_Init(void* hinstance, void* hWnd)
 	/*
 	** grab extensions
 	*/
-#if defined(WIN32) || defined(__ANDROID__)
+#if defined(WIN32) || defined(DK_POSIX_PORT)
 	// SCG[5/20/99]: Quake2 V3.19 addition
 	if (strstr(gl_config.extensions_string, "GL_EXT_compiled_vertex_array") ||
 		strstr(gl_config.extensions_string, "GL_SGI_compiled_vertex_array"))

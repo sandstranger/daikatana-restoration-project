@@ -487,7 +487,7 @@ void NET_SendPacket(netsrc_t sock, int length, void *data, netadr_t to)
             long diff = Sys_Milliseconds() - last_time;
             if (diff > 1000)
             {
-                Com_Printf("IN: %d  OUT: %d\n", in_bytes / (diff / 1000), out_bytes / (diff / 1000));
+                Com_Printf("IN: %d  OUT: %d\n", (int)(in_bytes / (diff / 1000)), (int)(out_bytes / (diff / 1000)));
                 out_bytes = in_bytes = 0;
                 last_time = Sys_Milliseconds();
             }

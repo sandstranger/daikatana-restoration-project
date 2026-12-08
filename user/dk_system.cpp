@@ -16,7 +16,8 @@
 // unix
 //////////////////////////////////////////////////////////////////////////////
 
-#if __GNUG__
+// (the Android port, and its Linux host build, has timeGetTime in libdk_platform.so)
+#if __GNUG__ && !defined(DK_POSIX_PORT)
 
 #include <sys/time.h>
 

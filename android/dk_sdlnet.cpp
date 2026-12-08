@@ -1,7 +1,7 @@
 /*
  * dk_sdlnet.cpp -- android/include/SDL3_net/SDL_net.h on BSD sockets (IPv4, non-blocking).
  */
-#define DK_PLATFORM_IMPLEMENTATION
+// DK_PLATFORM_IMPLEMENTATION comes from Android.cmake: the compat header is force-included before this line
 #include "dk_android_compat.h"
 
 #include <SDL3_net/SDL_net.h>

@@ -52,7 +52,9 @@ struct CPlex     // warning variable length structure
 			// like 'calloc' but no zero fill
 			// may throw memory exceptions
 
-	void FreeDataChain();       // free this one and links
+	// frees the chain from head on (head may be NULL: no blocks yet). Static: it was called on a NULL
+	// m_pBlocks, a member call on a null pointer, and "this" can be taken for non-null by the compiler.
+	static void PASCAL FreeDataChain(CPlex *head);
 };
 
 

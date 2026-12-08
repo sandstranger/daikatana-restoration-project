@@ -5,13 +5,19 @@
  * windows.h/io.h/direct.h/... stand-ins in android/include. Types keep their Win32 widths (DWORD and LONG are
  * 32 bit on LP64 too: they end up in file and network structures). The functions that need code live in
  * libdk_platform.so (android/dk_platform.cpp), shared by the game and all its "DLLs".
+ *
+ * The same layer builds the game on Linux (android/host: DK_HOST_BUILD) to run it under ASan and UBSan.
+ * DK_POSIX_PORT marks what belongs to this layer, on both; __ANDROID__ what is Android's alone (the launcher's
+ * settings, GLES contexts, ANGLE, Swappy, the activity's lifecycle).
  */
 #ifndef DK_ANDROID_COMPAT_H
 #define DK_ANDROID_COMPAT_H
 
-#ifndef __ANDROID__
-#error "dk_android_compat.h is for the Android build only"
+#if !defined(__ANDROID__) && !defined(DK_HOST_BUILD)
+#error "dk_android_compat.h is for the Android build (and its Linux host build) only"
 #endif
+
+#define DK_POSIX_PORT 1
 
 #include <stddef.h>
 #include <stdint.h>
@@ -26,6 +32,19 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+
+#if defined(DK_HOST_BUILD) && defined(__cplusplus)
+/* The Linux host build uses GCC's libstdc++ (the NDK's libc++ pushes away the min/max macros of the windows.h
+ * stand-in around its own headers, libstdc++ does not): its headers come first, before those macros exist. */
+#include <algorithm>
+#include <deque>
+#include <list>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+#endif
 
 #ifdef __cplusplus
 #define DK_EXTERN_C extern "C"

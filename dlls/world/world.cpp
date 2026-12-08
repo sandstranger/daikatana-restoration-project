@@ -2148,8 +2148,13 @@ void	dll_ServerKill (void)
 ///////////////////////////////////////////////////////////////////////////////
 
 void AIINFO_Init();
+void TASK_FlushDeferredFrees( void );	// ai.cpp
+
 void	dll_LevelExit (void)
 {
+	// the AI tasks removed in the level's last thinks (their release was deferred)
+	TASK_FlushDeferredFrees();
+
 	if (coop->value)
 		COOP_LevelExit();
 

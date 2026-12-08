@@ -823,6 +823,43 @@ TASK_PTR TASKQUEUE_GetCurrentTask( TASKQUEUE_PTR pTaskQueue )
 // Note:
 //
 // ----------------------------------------------------------------------------
+/*
+** The current task removed in a think is still read by that think: the movement code holds references into it
+** (destPoint): AI_HandleCollisionWithEntities removes the current task, then AI_FindPathAroundEntity and the
+** AI_MoveTowardPoint that called it go on tracing toward its destPoint - a use after free (on Windows the freed
+** block kept its values). A removed task's memory is released TASK_DEFERRED_FREES removals later, long after the
+** think that removed it returned. MEM_TAG_AI is never freed by tag, so the pointers kept here stay valid.
+*/
+#define TASK_DEFERRED_FREES 256
+static TASK_PTR taskDeferredFrees[TASK_DEFERRED_FREES];
+static int taskDeferredFreeNext;
+
+static void TASK_DeferredFree( TASK_PTR pTask )
+{
+	TASK_PTR pOldest = taskDeferredFrees[taskDeferredFreeNext];
+
+	taskDeferredFrees[taskDeferredFreeNext] = pTask;
+	taskDeferredFreeNext = ( taskDeferredFreeNext + 1 ) % TASK_DEFERRED_FREES;
+	if ( pOldest )
+	{
+		gstate->X_Free( pOldest );
+	}
+}
+
+// at the end of a level: no think runs any more
+void TASK_FlushDeferredFrees( void )
+{
+	for ( int i = 0; i < TASK_DEFERRED_FREES; i++ )
+	{
+		if ( taskDeferredFrees[i] )
+		{
+			gstate->X_Free( taskDeferredFrees[i] );
+			taskDeferredFrees[i] = NULL;
+		}
+	}
+	taskDeferredFreeNext = 0;
+}
+
 void TASKQUEUE_RemoveCurrentTask( TASKQUEUE_PTR	pTaskQueue )
 {
 	if ( pTaskQueue && pTaskQueue->pStartList )
@@ -830,7 +867,8 @@ void TASKQUEUE_RemoveCurrentTask( TASKQUEUE_PTR	pTaskQueue )
 		TASK_PTR pNextTask = pTaskQueue->pStartList->pNext;
 
 		//delete pTaskQueue->pStartList;
-		gstate->X_Free(pTaskQueue->pStartList);
+		// (released later: the think that removed it may still read it)
+		TASK_DeferredFree( pTaskQueue->pStartList );
 		pTaskQueue->pStartList = NULL;
 
 		pTaskQueue->pStartList = pNextTask;

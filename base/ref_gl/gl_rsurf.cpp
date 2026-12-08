@@ -979,7 +979,9 @@ dynamic:
 
 	if ( is_dynamic )
 	{
-		if ( ( pSurf->styles[maps] >= 32 || pSurf->styles[maps] == 0 ) && ( pSurf->dlightframe != r_framecount ) )
+		// the dlight test first: after a loop over every style (maps == MAXLIGHTMAPS) the surface is here only
+		// for a dlight this frame, and styles[MAXLIGHTMAPS] (past the array) was read for nothing
+		if ( ( pSurf->dlightframe != r_framecount ) && ( pSurf->styles[maps] >= 32 || pSurf->styles[maps] == 0 ) )
 		{
 			unsigned	temp[34*34];
 			int			smax, tmax;
@@ -1550,7 +1552,9 @@ dynamic:
 		unsigned	temp[128*128];
 		int			smax, tmax;
 
-		if ( ( pSurf->styles[map] >= 32 || pSurf->styles[map] == 0 ) && ( pSurf->dlightframe != r_framecount ) )
+		// the dlight test first: after a loop over every style (map == MAXLIGHTMAPS) the surface is here only
+		// for a dlight this frame, and styles[MAXLIGHTMAPS] (past the array) was read for nothing
+		if ( ( pSurf->dlightframe != r_framecount ) && ( pSurf->styles[map] >= 32 || pSurf->styles[map] == 0 ) )
 		{
 			smax = ( pSurf->extents[0] >> 4 )+1;
 			tmax = ( pSurf->extents[1] >> 4 )+1;

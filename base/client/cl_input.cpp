@@ -359,7 +359,12 @@ static void CL_FinishMove (usercmd_t *cmd)
 	in_impulse = 0;
 
 // send the ambient light level at the player's current position
-	cmd->lightlevel = (byte)cl_lightlevel->value;
+	// 0..255: r_lightlevel goes past 255 (150 times the light), and a float to integer conversion out of range is
+	// undefined (ARM saturates to 255, x86 wrapped 297 to 41)
+	{
+		const float lightlevel = cl_lightlevel->value;
+		cmd->lightlevel = lightlevel <= 0.0f ? 0 : (lightlevel >= 255.0f ? 255 : (byte)lightlevel);
+	}
 }
 
 

@@ -22,9 +22,9 @@ CPlex* PASCAL CPlex::Create(CPlex*& pHead, UINT nMax, UINT cbElement)
 	return p;
 };
 
-void CPlex::FreeDataChain()     // free this one and links
+void PASCAL CPlex::FreeDataChain(CPlex *head)     // free this one and links
 {
-	CPlex* p = this;
+	CPlex* p = head;
 	while (p != NULL)
 	{
 		BYTE* bytes = (BYTE*) p;

@@ -42,7 +42,7 @@ void IPtrList::RemoveAll()
 
 	m_nCount = 0;
 	m_pNodeHead = m_pNodeTail = m_pNodeFree = NULL;
-	m_pBlocks->FreeDataChain();
+	IPlex::FreeDataChain(m_pBlocks);
 	m_pBlocks = NULL;
 }
 

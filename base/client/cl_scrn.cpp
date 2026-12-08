@@ -3450,7 +3450,7 @@ void SCR_DrawStats(void)
 
 				// team 1
 				long captures = (cl.frame.playerstate.stats[STAT_MIKIKO_FLAGS] >> STAT_CTF_TEAM_CAPTURES_SHIFT);
-				Com_sprintf(numstr, sizeof(numstr), "%d", captures);
+				Com_sprintf(numstr, sizeof(numstr), "%d", (int)captures);
 				drawStruct.szString = numstr;
 				drawStruct.pImage = /*(cl.frame.playerstate.stats[STAT_MIKIKO_FLAGS] & STAT_CTF_YOUR_TEAM) ? sbar_font_r : */sbar_font_g;
 				drawStruct.nXPos = 33;
@@ -3459,7 +3459,7 @@ void SCR_DrawStats(void)
 
 				// team 2
 				captures = (cl.frame.playerstate.stats[STAT_SUPERFLY_FLAGS] >> STAT_CTF_TEAM_CAPTURES_SHIFT);
-				Com_sprintf(numstr, sizeof(numstr), "%d", captures);
+				Com_sprintf(numstr, sizeof(numstr), "%d", (int)captures);
 				drawStruct.szString = numstr;
 				drawStruct.pImage = /*(cl.frame.playerstate.stats[STAT_SUPERFLY_FLAGS] & STAT_CTF_YOUR_TEAM) ? sbar_font_r : */sbar_font_g;
 				drawStruct.nXPos = viddef.width - 43;

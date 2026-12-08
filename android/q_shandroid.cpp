@@ -19,6 +19,24 @@ int cursize;
 
 #define HUNK_HEADER 64      // keeps the hunk 64 byte aligned, like the VirtualAlloc'd one (page aligned there)
 
+/* The hunks Hunk_Begin made. Hunk_Free is also given pointers from inside a hunk (Mod_LoadBrushModel frees its fog
+ * surfaces' polys, Hunk_Alloc'd): VirtualFree refused those on Windows and nothing happened, here the "size" in
+ * front of them was read (out of bounds) and munmap'd from there - a piece of a live hunk unmapped. Only a hunk's
+ * own base is unmapped now. The game and the renderer each have their own copy of this file. */
+#define MAX_HUNKS 1024
+static void *hunk_bases[MAX_HUNKS];
+static int hunk_base_count;
+
+static int Hunk_FindBase(void *base)
+{
+    for (int i = 0; i < hunk_base_count; i++)
+    {
+        if (hunk_bases[i] == base)
+            return i;
+    }
+    return -1;
+}
+
 void *Hunk_Begin(int maxsize)
 {
     cursize = 0;
@@ -31,6 +49,8 @@ void *Hunk_Begin(int maxsize)
 
     *(size_t *)mapping = mapped;
     membase = (byte *)mapping + HUNK_HEADER;
+    if (hunk_base_count < MAX_HUNKS)
+        hunk_bases[hunk_base_count++] = membase;
     return membase;
 }
 
@@ -53,11 +73,15 @@ int Hunk_End(void)
 
 void Hunk_Free(void *base)
 {
-    if (base)
-    {
-        byte *mapping = (byte *)base - HUNK_HEADER;
-        munmap(mapping, *(size_t *)mapping);
-    }
+    const int index = base ? Hunk_FindBase(base) : -1;
+
+    // not a hunk's base (a piece of a hunk, or a hunk beyond MAX_HUNKS): left alone, as VirtualFree did
+    if (index < 0)
+        return;
+    hunk_bases[index] = hunk_bases[--hunk_base_count];
+
+    byte *mapping = (byte *)base - HUNK_HEADER;
+    munmap(mapping, *(size_t *)mapping);
     hunkcount--;
 }
 

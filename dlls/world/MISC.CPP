@@ -1435,8 +1435,8 @@ void StripSpaces(char *str) {
     //null terminate the string.
     str[len] = '\0';
 
-    //remove any spaces at the end of the string.
-    while (str[len - 1] == ' ') {
+    //remove any spaces at the end of the string (an empty one has none: str[-1] was read).
+    while (len > 0 && str[len - 1] == ' ') {
         //get rid of the space.
         str[len - 1] = '\0';
         //decrement the length.
@@ -2788,7 +2788,8 @@ void	lavaball_glob_think (userEntity_t *self)
 	self->s.render_scale.z *= self->team;
 
 	gstate->Con_Printf ("%.2f %.2f %.2f\n", self->s.render_scale [0], self->s.render_scale [1], self->s.render_scale [2]);
-	gstate->Con_Printf ("%.2f %.2f %.2f\n", self->delay, self->hacks, self->team);
+	// (team is an int: as a %f argument it was read from the wrong registers, a double pair on armeabi-v7a)
+	gstate->Con_Printf ("%.2f %.2f %.2f\n", self->delay, self->hacks, (float)self->team);
 
 	self->think = lavaball_glob_think;
 	self->nextthink = gstate->time + THINK_TIME;

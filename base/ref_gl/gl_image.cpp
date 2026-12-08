@@ -650,13 +650,14 @@ void LoadTGA(const char* name, byte** pic, int* width, int* height)
 	targa_header.colormap_type = *buf_p++;
 	targa_header.image_type = *buf_p++;
 
-	targa_header.colormap_index = LittleShort(*((short*)buf_p)); buf_p += 2;
-	targa_header.colormap_length = LittleShort(*((short*)buf_p)); buf_p += 2;
+	// the 16 bit fields are at odd offsets of the file: read byte by byte (a short read there is undefined)
+	targa_header.colormap_index = (short)(buf_p[0] | (buf_p[1] << 8)); buf_p += 2;
+	targa_header.colormap_length = (short)(buf_p[0] | (buf_p[1] << 8)); buf_p += 2;
 	targa_header.colormap_size = *buf_p++;
-	targa_header.x_origin = LittleShort(*((short*)buf_p)); buf_p += 2;
-	targa_header.y_origin = LittleShort(*((short*)buf_p)); buf_p += 2;
-	targa_header.width = LittleShort(*((short*)buf_p)); buf_p += 2;
-	targa_header.height = LittleShort(*((short*)buf_p)); buf_p += 2;
+	targa_header.x_origin = (short)(buf_p[0] | (buf_p[1] << 8)); buf_p += 2;
+	targa_header.y_origin = (short)(buf_p[0] | (buf_p[1] << 8)); buf_p += 2;
+	targa_header.width = (short)(buf_p[0] | (buf_p[1] << 8)); buf_p += 2;
+	targa_header.height = (short)(buf_p[0] | (buf_p[1] << 8)); buf_p += 2;
 	targa_header.pixel_size = *buf_p++;
 	targa_header.attributes = *buf_p++;
 

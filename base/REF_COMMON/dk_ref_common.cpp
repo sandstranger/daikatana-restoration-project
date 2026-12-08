@@ -1,5 +1,6 @@
 #include "ref.h"
 #include "dk_ref_common.h"
+#include <stdint.h>
 
 
 // randomize background filename   12.18  dsn
@@ -119,28 +120,30 @@ BMP LOADING
 
 #define BMP_SIGNATURE_WORD  0x4d42
 
+// The file's layout: 32 bit fields (long is 64 bit on LP64 - arm64, x86_64 -, which made the 14 byte header 22
+// bytes and biSize 8: "We only support the info bitmap type" at the first bitmap, the palette)
 typedef struct 
 {
-    unsigned short    bfType;       // signature - 'BM'
-    unsigned long     bfSize;       // file size in bytes
-    unsigned short    bfReserved1;  // 0
-    unsigned short    bfReserved2;  // 0
-    unsigned long     bfOffBits;    // offset to bitmap
+    uint16_t          bfType;       // signature - 'BM'
+    uint32_t          bfSize;       // file size in bytes
+    uint16_t          bfReserved1;  // 0
+    uint16_t          bfReserved2;  // 0
+    uint32_t          bfOffBits;    // offset to bitmap
 } bmpheader_t;
 
 typedef struct 
 {
-    unsigned long     biSize;       // size of this struct
-    long              biWidth;      // bmap width in pixels
-    long              biHeight;     // bmap height in pixels
-    unsigned short    biPlanes;     // num planes - always 1
-    unsigned short    biBitCount;   // bits perpixel
-    unsigned long     biCompression; // compression flag
-    unsigned long     biSizeImage;   // image size in bytes
-    long              biXPelsPerMeter; // horz resolution
-    long              biYPelsPerMeter; // vert resolution
-    unsigned long     biClrUsed;       // 0 -> color table size
-    unsigned long     biClrImportant;  // important color count
+    uint32_t          biSize;       // size of this struct
+    int32_t           biWidth;      // bmap width in pixels
+    int32_t           biHeight;     // bmap height in pixels
+    uint16_t          biPlanes;     // num planes - always 1
+    uint16_t          biBitCount;   // bits perpixel
+    uint32_t          biCompression; // compression flag
+    uint32_t          biSizeImage;   // image size in bytes
+    int32_t           biXPelsPerMeter; // horz resolution
+    int32_t           biYPelsPerMeter; // vert resolution
+    uint32_t          biClrUsed;       // 0 -> color table size
+    uint32_t          biClrImportant;  // important color count
 } bmpinfo_t;
 
 typedef struct 

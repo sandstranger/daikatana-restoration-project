@@ -53,7 +53,7 @@ static int		ID_seed = 0;
 //
 ////////////////////////////////////////
 
-static	int		index;
+static	int		vtos_index;		// (index() of strings.h in glibc)
 static	char	str [8][32];
 
 char	*com_vtos (CVector &v)
@@ -61,8 +61,8 @@ char	*com_vtos (CVector &v)
 	char	*s;
 
 	// use an array so that multiple vtos won't collide
-	s = str [index];
-	index = (index + 1)&7;
+	s = str [vtos_index];
+	vtos_index = (vtos_index + 1)&7;
 
 // SCG[1/16/00]: 	sprintf (s, "(%.2f %.2f %.2f)", v.x, v.y, v.z);
 	Com_sprintf (s, 32, "(%.2f %.2f %.2f)", v.x, v.y, v.z);

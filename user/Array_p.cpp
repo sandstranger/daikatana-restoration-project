@@ -227,7 +227,7 @@ void CPtrArray::RemoveAt(int nIndex, int nCount)
 	int nMoveCount = m_nSize - (nIndex + nCount);
 
 	if (nMoveCount)
-		memcpy(&m_pData[nIndex], &m_pData[nIndex + nCount],
+		memmove(&m_pData[nIndex], &m_pData[nIndex + nCount],
 			nMoveCount * sizeof(void*));
 	m_nSize -= nCount;
 }

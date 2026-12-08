@@ -18,7 +18,7 @@
 #include <mfreadwrite.h>
 #include <mferror.h>
 #define DK_AUDIO_DLL_EXPORT __declspec(dllexport)
-#elif defined(__ANDROID__)
+#elif defined(DK_POSIX_PORT)
 // android/include/windows.h: min/max and the CRT names this file uses with windows.h on Win64
 #include <windows.h>
 #define DK_AUDIO_DLL_EXPORT __declspec(dllexport)
@@ -125,7 +125,7 @@ static bool SDL_HasExtension(const char* name, const char* ext)
     const char* dot = std::strrchr(name, '.');
     if (!dot)
         return false;
-#if defined(_WIN32) || defined(__ANDROID__)
+#if defined(_WIN32) || defined(DK_POSIX_PORT)
     return _stricmp(dot, ext) == 0;
 #else
     return std::strcmp(dot, ext) == 0;
@@ -279,7 +279,7 @@ static MIX_Audio* SDL_LoadAudioPathWithDecoder(const char* display_name,
     if (!g_mixer || !physical_path || !physical_path[0])
         return nullptr;
 
-#if defined(__ANDROID__)
+#if defined(DK_POSIX_PORT)
     /* SDL opens a relative path from the APK's assets on Android. The game's folder is the working directory,
        and the names there can differ in case from the game's own spelling. */
     char resolved[1024];

@@ -17,7 +17,16 @@ endif()
 # paths.  The legacy VC6 DSP files are used only as source-membership records.
 # -----------------------------------------------------------------------------
 
-if(NOT WIN32 AND NOT ANDROID)
+# The Android port's build (android/Android.cmake): Android, and the same build on Linux (android/host,
+# DK_HOST_BUILD) to run the game under ASan and UBSan.
+option(DK_HOST_BUILD "The Android port built for Linux (android/host): sanitizer runs" OFF)
+if(ANDROID OR DK_HOST_BUILD)
+    set(DK_POSIX_PORT_BUILD ON)
+else()
+    set(DK_POSIX_PORT_BUILD OFF)
+endif()
+
+if(NOT WIN32 AND NOT DK_POSIX_PORT_BUILD)
     message(WARNING "Daikatana v1.0 is a Win32 build. Configure is allowed on non-Windows hosts only for source-tree validation.")
 endif()
 
@@ -50,7 +59,7 @@ set(DK_MSS32_LIB "${DK_LIBS}/mss32.lib")
 set(DK_BINK32_LIB "${DK_LIBS}/binkw32.lib")
 
 # Android gets SDL3 from the app (SDL3_INCLUDE_DIR/SDL3_LIBRARY): android/Android.cmake
-if(NOT ANDROID)
+if(NOT DK_POSIX_PORT_BUILD)
     find_package(SDL3 CONFIG REQUIRED)
     find_package(SDL3_net CONFIG REQUIRED)
 endif()
@@ -63,7 +72,7 @@ endif()
 # cvar remains named dk_neural_ai for compatibility.
 option(DK_ENABLE_NEURAL_AI "Build the Daikatana local tactical decision engine" ON)
 
-if(DK_ENABLE_NEURAL_AI AND NOT ANDROID)
+if(DK_ENABLE_NEURAL_AI AND NOT DK_POSIX_PORT_BUILD)
     add_library(dk_neural_ai STATIC
         "${DK_ROOT}/base/dk_neural_ai.cpp"
         "${DK_ROOT}/base/dk_neural_ai.h"
@@ -89,7 +98,7 @@ endif()
 # Advanced Reasoning and writes the exact 5M model format used by the game.
 option(DK_BUILD_NEURAL_TRAINER "Build the standalone pure-C 5M tactical trainer" ON)
 
-if(DK_BUILD_NEURAL_TRAINER AND NOT ANDROID)
+if(DK_BUILD_NEURAL_TRAINER AND NOT DK_POSIX_PORT_BUILD)
     add_executable(dk_neural_trainer
         "${DK_ROOT}/base/dk_neural_trainer.c"
         "${DK_ROOT}/base/dk_neural_ai.h"
@@ -115,7 +124,7 @@ endif()
 # compiler _M_IX86 remains defined, but C_ONLY forces id386=0 in dk_defines.h,
 # activating the renderer's portable C implementations instead of MASM/x86
 # code paths.
-if(NOT ANDROID)
+if(NOT DK_POSIX_PORT_BUILD)
     add_compile_definitions(WIN32 _WINDOWS TONGUE_ENGLISH C_ONLY)
 endif()
 
@@ -282,9 +291,9 @@ list(APPEND DAIKATANA_SRC
 dk_collect_dsp_sources(REF_D3D_SRC      "${DK_ROOT}/base/ref_d3d/ref_d3d.dsp")
 dk_collect_dsp_sources(REF_GLIDE_SRC    "${DK_ROOT}/base/ref_glide/ref_glide.dsp")
 
-# Android: every DLL becomes a shared library loaded the same way, see
+# Android (and its Linux host build): every DLL becomes a shared library loaded the same way, see
 # android/Android.cmake.
-if(ANDROID)
+if(DK_POSIX_PORT_BUILD)
     include("${DK_ROOT}/android/Android.cmake")
     return()
 endif()

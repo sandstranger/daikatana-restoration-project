@@ -1,0 +1,3 @@
+# run in WSL/Linux: LF in every checkout (core.autocrlf would give them CRLF on Windows)
+*.sh text eol=lf
+*.py text eol=lf

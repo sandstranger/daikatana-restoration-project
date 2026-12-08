@@ -831,7 +831,9 @@ void Info_RemoveKey( char *s, char *key )
 
 		if (!strcmp (key, pkey) )
 		{
-			strcpy (start, s);	// remove this part
+			// remove this part: the rest moves down over it, in place (memmove: strcpy of overlapping memory is
+			// undefined, an optimized strcpy may copy in blocks)
+			memmove (start, s, strlen (s) + 1);
 			return;
 		}
 

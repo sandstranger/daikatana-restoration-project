@@ -90,7 +90,7 @@ void CMapIntegerToPtr::RemoveAll()
 
 	m_nCount = 0;
 	m_pFreeList = NULL;
-	m_pBlocks->FreeDataChain();
+	CPlex::FreeDataChain(m_pBlocks);
 	m_pBlocks = NULL;
 }
 

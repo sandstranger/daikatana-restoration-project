@@ -1284,7 +1284,10 @@ void MSG_WriteDeltaEntity (entity_state_t *from, entity_state_t *to, sizebuf_t *
 	// NOTE: if this is changed after world spawn this should be sent as a byte
 	if (bits2 & U_SOUNDINFO)
 	{
-		MSG_WriteByte(msg,(char)(to->volume*255.0f));
+		// 0..255 as an int first: volume 1.0 made 255.0f, out of char's range (a float to integer conversion out
+		// of range is undefined: ARM saturates, x86 gives INT_MIN)
+		int volume = (int)(to->volume * 255.0f);
+		MSG_WriteByte(msg, volume < 0 ? 0 : (volume > 255 ? 255 : volume));
 		MSG_WriteByte(msg,((int)to->dist_min)>>3);
 		MSG_WriteByte(msg,((int)to->dist_max)>>5);
 		MSG_WriteByte(msg,to->snd_flags);
@@ -1785,7 +1788,10 @@ void *SZ_GetSpace (sizebuf_t *buf, int length)
 
 void SZ_Write (sizebuf_t *buf, const void *data, int length)
 {
-	memcpy (SZ_GetSpace(buf,length),data,length);		
+	// (Netchan_Transmit writes an empty unreliable part with no data: memcpy is given no null pointer)
+	if (length <= 0)
+		return;
+	memcpy (SZ_GetSpace(buf,length),data,length);
 }
 
 void SZ_Print (sizebuf_t *buf, char *data)
@@ -2378,7 +2384,7 @@ void Qcommon_Init (int argc, char **argv)
 	cvarGibDamage = Cvar_Get( "gib_damage", "40", CVAR_ARCHIVE );
 
 
-	s = va("%d %s %s %s", VERSION, CPUSTRING, __DATE__, BUILDSTRING);
+	s = va("%s %s %s %s", VERSION, CPUSTRING, __DATE__, BUILDSTRING);
 	Cvar_Get ("version", s, CVAR_SERVERINFO|CVAR_NOSET);
 
 	if (dedicated->value)

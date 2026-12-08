@@ -3,7 +3,7 @@
  * passes in, one copy for the whole process. The game (libdaikatana.so) and every library it loads like a DLL
  * (libdk_physics.so, libdk_world.so, libdk_weapons.so, libdk_gce.so, libdk_ref_gl.so, libdk_audio.so) link to it.
  */
-#define DK_PLATFORM_IMPLEMENTATION
+// DK_PLATFORM_IMPLEMENTATION comes from Android.cmake: the compat header is force-included before this line
 #include "dk_android_compat.h"
 
 #include <SDL3/SDL.h>

@@ -535,7 +535,7 @@ void CMenuSubLoadgame::FillGameInfo()
 	health = header->sfHealth;
 	if (health)
 	{
-		Com_sprintf(curInfo->stats[GAME_STAT_HEALTH],MAX_STAT_LEN,"%d",health);
+		Com_sprintf(curInfo->stats[GAME_STAT_HEALTH],MAX_STAT_LEN,"%d",(int)health);
 		Com_sprintf(curInfo->stats[GAME_STAT_ARMOR],MAX_STAT_LEN,"%d",(int)header->sfArmor);
 	}
 	else
@@ -551,7 +551,7 @@ void CMenuSubLoadgame::FillGameInfo()
 	health = header->mHealth;
 	if (health)
 	{
-		Com_sprintf(curInfo->stats[GAME_STAT_HEALTH],MAX_STAT_LEN,"%d",health);
+		Com_sprintf(curInfo->stats[GAME_STAT_HEALTH],MAX_STAT_LEN,"%d",(int)health);
 		Com_sprintf(curInfo->stats[GAME_STAT_ARMOR],MAX_STAT_LEN,"%d",(int)header->mArmor);
 	}
 	else

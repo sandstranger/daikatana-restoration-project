@@ -53,6 +53,10 @@
 #else
 #define CPUSTRING   "Android"
 #endif
+#elif defined(DK_HOST_BUILD)
+// the Linux host build of the Android port (android/host)
+#define BUILDSTRING "LINUX"
+#define CPUSTRING   "x86_64"
 #else
 #define BUILDSTRING "NON-WIN32"
 #define CPUSTRING   "NON-WIN32"

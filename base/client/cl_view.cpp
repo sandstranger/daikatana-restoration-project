@@ -1359,7 +1359,7 @@ void V_RenderView( float stereo_separation )
 	}
 
 	if (cl_stats->value)
-	Com_Printf ("ent:%i  lt:%i  part:%i  compart:%i  flares:%s\n", r_numentities, r_numdlights, r_numparticles, r_numcomparticles, r_numflares);
+	Com_Printf ("ent:%i  lt:%i  part:%i  compart:%i  flares:%i\n", r_numentities, r_numdlights, r_numparticles, r_numcomparticles, r_numflares);
 	if ( log_stats->value && ( log_stats_file != 0 ) )
 	fprintf( log_stats_file, "%i,%i,%i,%i,%i,", r_numentities, r_numdlights, r_numparticles, r_numcomparticles, r_numflares);
 

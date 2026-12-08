@@ -1435,6 +1435,37 @@ void	Mod_RegisterEpisodeSkins (void *mod, int episode, int flags)
 }
 
 /*
+** The fields of a model file, wherever they are: the sections of a DKM file are packed (5 byte dtrivertx2_t,
+** 40 + 5 * num_xyz byte frames, sections at odd offsets), and an int or a float read in place at such an address is
+** undefined behaviour, an alignment fault on ARMv7 for a float or a merged load (vldr, ldrd/ldm).
+*/
+static int Mod_ReadLE32 (const byte *p)
+{
+	int		v;
+
+	memcpy (&v, p, sizeof (v));
+	return LittleLong (v);
+}
+
+static short Mod_ReadLE16 (const byte *p)
+{
+	short	v;
+
+	memcpy (&v, p, sizeof (v));
+	return LittleShort (v);
+}
+
+static float Mod_ReadFloat (const byte *p)
+{
+	float	v;
+
+	memcpy (&v, p, sizeof (v));
+	return LittleFloat (v);
+}
+
+#define MOD_ALIGN4(x)	(((x) + 3) & ~3)
+
+/*
 =================
 Mod_LoadAliasModel
 =================
@@ -1443,16 +1474,19 @@ void Mod_LoadAliasModel (model_t *mod, void *buffer, resource_t resource)
 {
 	int					i, j, k;
 	dmdl_t				*pinmodel, *pheader;
-	dstvert_t			*pinst, *poutst;
-	dtriangle_t			*pintri, *pouttri;
-	daliasframe_t		*pinframe, *poutframe;
-	daliasframe2_t		*pinframe2, *poutframe2;
-	dsurface_t			*pinsurface, *poutsurface;
-	int					*pincmd, *poutcmd;
+	dmdl_t				inheader;
+	const byte			*in;
+	dstvert_t			*poutst;
+	dtriangle_t			*pouttri;
+	daliasframe_t		*poutframe;
+	daliasframe2_t		*poutframe2;
+	dsurface_t			*poutsurface;
+	int					*poutcmd;
 	int					version;
 	char				image_path [MAX_OSPATH];
 
 	pinmodel = (dmdl_t *)buffer;
+	in = (const byte *)buffer;
 
 	version = LittleLong (pinmodel->version);
 
@@ -1463,12 +1497,10 @@ void Mod_LoadAliasModel (model_t *mod, void *buffer, resource_t resource)
 		return;
 	}
 
-//	pheader = (dmdl_t *)ri.X_Malloc(LittleLong(pinmodel->ofs_end), MEM_TAG_MODEL);
-	pheader = (dmdl_t *)Hunk_Alloc (LittleLong(pinmodel->ofs_end));
-	
-	// byte swap the header fields and sanity check
+	// byte swap the header fields and sanity check (the copy is made once its size is known, below)
 	for (i=0 ; i<sizeof(dmdl_t)/4 ; i++)
-		((int *)pheader)[i] = LittleLong (((int *)buffer)[i]);
+		((int *)&inheader)[i] = Mod_ReadLE32 (in + i * 4);
+	pheader = &inheader;
 
 	if (pheader->num_xyz <= 0)
 		ri.Sys_Error (ERR_DROP, "model %s has no vertices", mod->name);
@@ -1486,18 +1518,70 @@ void Mod_LoadAliasModel (model_t *mod, void *buffer, resource_t resource)
 		ri.Sys_Error (ERR_DROP, "model %s has no frames", mod->name);
 
 //
+// the copy: its sections on 4 byte boundaries, its frames a multiple of 4 bytes apart (framesize rounded up).
+// Everything reads it through its offsets and framesize.
+//
+	{
+		int			in_tris_size, size;
+		const byte	*tri;
+
+		// the triangles are variable sized (num_uvframes st frames each)
+		in_tris_size = 0;
+		tri = in + inheader.ofs_tris;
+		for (i = 0; i < inheader.num_tris; i++)
+		{
+			const int num_uvframes = Mod_ReadLE16 (tri + offsetof (dtriangle_t, num_uvframes));
+			const int tri_size = (int)sizeof (dtriangle_t) + (num_uvframes - 1) * (int)sizeof (dstframe_t);
+
+			in_tris_size += tri_size;
+			tri += tri_size;
+		}
+
+		size = MOD_ALIGN4 ((int)sizeof (dmdl_t));
+		const int ofs_skins = size;
+		size = MOD_ALIGN4 (size + inheader.num_skins * MAX_SKINNAME);
+		const int ofs_st = size;
+		size = MOD_ALIGN4 (size + inheader.num_st * (int)sizeof (dstvert_t));
+		const int ofs_tris = size;
+		size = MOD_ALIGN4 (size + in_tris_size);
+		const int framesize = MOD_ALIGN4 (inheader.framesize);
+		const int ofs_frames = size;
+		size += inheader.num_frames * framesize;
+		const int ofs_glcmds = size;
+		size += inheader.num_glcmds * (int)sizeof (int);
+		const int ofs_surfaces = size;
+		size += inheader.num_surfaces * (int)sizeof (dsurface_t);
+
+//		pheader = (dmdl_t *)ri.X_Malloc(size, MEM_TAG_MODEL);
+		pheader = (dmdl_t *)Hunk_Alloc (size);
+		*pheader = inheader;
+		pheader->ofs_skins = ofs_skins;
+		pheader->ofs_st = ofs_st;
+		pheader->ofs_tris = ofs_tris;
+		pheader->framesize = framesize;
+		pheader->ofs_frames = ofs_frames;
+		pheader->ofs_glcmds = ofs_glcmds;
+		pheader->ofs_surfaces = ofs_surfaces;
+		pheader->ofs_end = size;
+		// the animation sequences are read from the file by the game (dk_model.cpp), not kept here
+		pheader->num_sequences = 0;
+		pheader->ofs_sequences = 0;
+	}
+
+//
 // load the surface headers
 //
-	pinsurface = (dsurface_t *) ((byte *) pinmodel + pheader->ofs_surfaces);
 	poutsurface = (dsurface_t *) ((byte *) pheader + pheader->ofs_surfaces);
 
 	for (i = 0; i < pheader->num_surfaces; i++)
 	{
-		memcpy (poutsurface[i].name, pinsurface[i].name, 32);
-		poutsurface[i].flags		= pinsurface[i].flags;
-		poutsurface[i].skinindex	= pinsurface[i].skinindex;
-		poutsurface[i].skinwidth	= pinsurface[i].skinwidth;
-		poutsurface[i].skinheight	= pinsurface[i].skinheight;
+		const byte *pinsurface = in + inheader.ofs_surfaces + i * sizeof (dsurface_t);
+
+		memcpy (poutsurface[i].name, pinsurface + offsetof (dsurface_t, name), 32);
+		poutsurface[i].flags		= Mod_ReadLE32 (pinsurface + offsetof (dsurface_t, flags));
+		poutsurface[i].skinindex	= Mod_ReadLE32 (pinsurface + offsetof (dsurface_t, skinindex));
+		poutsurface[i].skinwidth	= Mod_ReadLE32 (pinsurface + offsetof (dsurface_t, skinwidth));
+		poutsurface[i].skinheight	= Mod_ReadLE32 (pinsurface + offsetof (dsurface_t, skinheight));
 		poutsurface[i].num_uvframes	= -1;  // num_uvframes is now the hardpoint tri index
 
 //		poutsurface[i].num_st		= pinsurface[i].num_st;
@@ -1557,8 +1641,7 @@ void Mod_LoadAliasModel (model_t *mod, void *buffer, resource_t resource)
         // detect fullbright surfaces
 		if (strstr (poutsurface[i].name, "bright"))
 			poutsurface[i].flags |= SRF_FULLBRIGHT;
-
-		if (poutsurface->skinheight > MAX_LBM_HEIGHT)
+		if (poutsurface[i].skinheight > MAX_LBM_HEIGHT)
 			ri.Sys_Error (ERR_DROP, "model %s has a skin taller than %d", mod->name,
 					   MAX_LBM_HEIGHT);
 	}
@@ -1566,62 +1649,64 @@ void Mod_LoadAliasModel (model_t *mod, void *buffer, resource_t resource)
 //
 // load base s and t vertices (not used in gl version)
 //
-	pinst = (dstvert_t *) ((byte *)pinmodel + pheader->ofs_st);
 	poutst = (dstvert_t *) ((byte *)pheader + pheader->ofs_st);
 
 	for (i=0 ; i<pheader->num_st ; i++)
 	{
-		poutst[i].s = LittleShort (pinst[i].s);
-		poutst[i].t = LittleShort (pinst[i].t);
+		const byte *pinst = in + inheader.ofs_st + i * sizeof (dstvert_t);
+
+		poutst[i].s = Mod_ReadLE16 (pinst + offsetof (dstvert_t, s));
+		poutst[i].t = Mod_ReadLE16 (pinst + offsetof (dstvert_t, t));
 	}
 
 //
 // load triangle lists
 //
-	pintri = (dtriangle_t *) ((byte *)pinmodel + pheader->ofs_tris);
+	const byte *pintri = in + inheader.ofs_tris;
 	pouttri = (dtriangle_t *) ((byte *)pheader + pheader->ofs_tris);
 
 	for (i=0 ; i<pheader->num_tris ; i++)
 	{
 		int	num_uvframes;
 
-		pouttri->index_surface = LittleShort (pintri->index_surface);
-		pouttri->num_uvframes = LittleShort (pintri->num_uvframes);
+		pouttri->index_surface = Mod_ReadLE16 (pintri + offsetof (dtriangle_t, index_surface));
+		pouttri->num_uvframes = Mod_ReadLE16 (pintri + offsetof (dtriangle_t, num_uvframes));
 		num_uvframes = pouttri->num_uvframes;
 
 		for (j=0 ; j<3 ; j++)
-			pouttri->index_xyz[j] = LittleShort (pintri->index_xyz[j]);
+			pouttri->index_xyz[j] = Mod_ReadLE16 (pintri + offsetof (dtriangle_t, index_xyz) + j * sizeof (short));
 
 		for (j=0 ; j<3 ; j++)
 			for (k = 0; k < num_uvframes; k++)
-				pouttri->stframes[k].index_st[j] = LittleShort (pintri->stframes[k].index_st[j]);
+				pouttri->stframes[k].index_st[j] = Mod_ReadLE16 (pintri + offsetof (dtriangle_t, stframes) +
+					k * sizeof (dstframe_t) + j * sizeof (short));
 
 		pouttri = (dtriangle_t *) ((byte *) pouttri + sizeof (dtriangle_t) + ((num_uvframes - 1) * sizeof (dstframe_t)));
-		pintri = (dtriangle_t *) ((byte *) pintri + sizeof (dtriangle_t) + ((num_uvframes - 1) * sizeof (dstframe_t)));
+		pintri += sizeof (dtriangle_t) + ((num_uvframes - 1) * sizeof (dstframe_t));
 	}
 
 //
 // load the frames
 //
+	// (the file's frames are inheader.framesize bytes apart, the copy's pheader->framesize)
 	if( version == ALIAS_VERSION2 ){
 		for (i=0 ; i<pheader->num_frames ; i++)
 		{
-			pinframe2 = (daliasframe2_t *) ((byte *)pinmodel 
-				+ pheader->ofs_frames + i * pheader->framesize);
-			poutframe2 = (daliasframe2_t *) ((byte *)pheader 
+			const byte *pinframe2 = in + inheader.ofs_frames + i * inheader.framesize;
+			poutframe2 = (daliasframe2_t *) ((byte *)pheader
 				+ pheader->ofs_frames + i * pheader->framesize);
 
-			memcpy (poutframe2->name, pinframe2->name, sizeof(poutframe2->name));
+			memcpy (poutframe2->name, pinframe2 + offsetof (daliasframe2_t, name), sizeof(poutframe2->name));
 
-			poutframe2->scale.x = LittleFloat (pinframe2->scale.x);
-			poutframe2->scale.y = LittleFloat (pinframe2->scale.y);
-			poutframe2->scale.z = LittleFloat (pinframe2->scale.z);
-			poutframe2->translate.x = LittleFloat (pinframe2->translate.x);
-			poutframe2->translate.y = LittleFloat (pinframe2->translate.y);
-			poutframe2->translate.z = LittleFloat (pinframe2->translate.z);
+			poutframe2->scale.x = Mod_ReadFloat (pinframe2 + offsetof (daliasframe2_t, scale) + 0);
+			poutframe2->scale.y = Mod_ReadFloat (pinframe2 + offsetof (daliasframe2_t, scale) + 4);
+			poutframe2->scale.z = Mod_ReadFloat (pinframe2 + offsetof (daliasframe2_t, scale) + 8);
+			poutframe2->translate.x = Mod_ReadFloat (pinframe2 + offsetof (daliasframe2_t, translate) + 0);
+			poutframe2->translate.y = Mod_ReadFloat (pinframe2 + offsetof (daliasframe2_t, translate) + 4);
+			poutframe2->translate.z = Mod_ReadFloat (pinframe2 + offsetof (daliasframe2_t, translate) + 8);
 
 			// verts are all 8 bit, so no swapping needed
-			memcpy (poutframe2->verts, pinframe2->verts, 
+			memcpy (poutframe2->verts, pinframe2 + offsetof (daliasframe2_t, verts),
 				pheader->num_xyz*sizeof(dtrivertx2_t));
 
 		}
@@ -1629,22 +1714,21 @@ void Mod_LoadAliasModel (model_t *mod, void *buffer, resource_t resource)
 	else{
 		for (i=0 ; i<pheader->num_frames ; i++)
 		{
-			pinframe = (daliasframe_t *) ((byte *)pinmodel 
-				+ pheader->ofs_frames + i * pheader->framesize);
-			poutframe = (daliasframe_t *) ((byte *)pheader 
+			const byte *pinframe = in + inheader.ofs_frames + i * inheader.framesize;
+			poutframe = (daliasframe_t *) ((byte *)pheader
 				+ pheader->ofs_frames + i * pheader->framesize);
 
-			memcpy (poutframe->name, pinframe->name, sizeof(poutframe->name));
+			memcpy (poutframe->name, pinframe + offsetof (daliasframe_t, name), sizeof(poutframe->name));
 
-			poutframe->scale.x = LittleFloat (pinframe->scale.x);
-			poutframe->scale.y = LittleFloat (pinframe->scale.y);
-			poutframe->scale.z = LittleFloat (pinframe->scale.z);
-			poutframe->translate.x = LittleFloat (pinframe->translate.x);
-			poutframe->translate.y = LittleFloat (pinframe->translate.y);
-			poutframe->translate.z = LittleFloat (pinframe->translate.z);
+			poutframe->scale.x = Mod_ReadFloat (pinframe + offsetof (daliasframe_t, scale) + 0);
+			poutframe->scale.y = Mod_ReadFloat (pinframe + offsetof (daliasframe_t, scale) + 4);
+			poutframe->scale.z = Mod_ReadFloat (pinframe + offsetof (daliasframe_t, scale) + 8);
+			poutframe->translate.x = Mod_ReadFloat (pinframe + offsetof (daliasframe_t, translate) + 0);
+			poutframe->translate.y = Mod_ReadFloat (pinframe + offsetof (daliasframe_t, translate) + 4);
+			poutframe->translate.z = Mod_ReadFloat (pinframe + offsetof (daliasframe_t, translate) + 8);
 
 			// verts are all 8 bit, so no swapping needed
-			memcpy (poutframe->verts, pinframe->verts, 
+			memcpy (poutframe->verts, pinframe + offsetof (daliasframe_t, verts),
 				pheader->num_xyz*sizeof(dtrivertx_t));
 
 		}
@@ -1655,13 +1739,12 @@ void Mod_LoadAliasModel (model_t *mod, void *buffer, resource_t resource)
 	//
 	// load the glcmds
 	//
-	pincmd = (int *) ((byte *)pinmodel + pheader->ofs_glcmds);
 	poutcmd = (int *) ((byte *)pheader + pheader->ofs_glcmds);
 	for (i=0 ; i<pheader->num_glcmds ; i++)
-		poutcmd[i] = LittleLong (pincmd[i]);
+		poutcmd[i] = Mod_ReadLE32 (in + inheader.ofs_glcmds + i * sizeof (int));
 
 	// register all skins
-	memcpy ((char *)pheader + pheader->ofs_skins, (char *)pinmodel + pheader->ofs_skins,
+	memcpy ((char *)pheader + pheader->ofs_skins, in + inheader.ofs_skins,
 		pheader->num_skins*MAX_SKINNAME);
 
 /*
@@ -1687,7 +1770,7 @@ void Mod_LoadAliasModel (model_t *mod, void *buffer, resource_t resource)
 
 	// setup extradata
 	mod->extradata = pheader;
-	mod->extradatasize = LittleLong(pinmodel->ofs_end);
+	mod->extradatasize = pheader->ofs_end;
 
     // resolve the head hardpoint
     Mod_ResolveHardpoint(mod, "s_head", "hp_head");

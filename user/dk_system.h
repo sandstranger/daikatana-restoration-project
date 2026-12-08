@@ -20,7 +20,7 @@
 // unix
 //////////////////////////////////////////////////////////////////////////////
 
-#if defined(__ANDROID__)
+#if defined(DK_POSIX_PORT)
 
 // android/include/windows.h: the Win32 types with their Win32 widths (DWORD and ULONG are 32 bit)
 #include <windows.h>

@@ -322,7 +322,7 @@ static void DLL_CommandLine (void)
 
 static void DLL_LoadDir (char *netpath, unsigned long flags)
 {
-#ifdef __ANDROID__
+#ifdef DK_POSIX_PORT
 	// The DLLs are libraries of the APK, not files of the game's dlls folder: the ones the retail game has
 	// there besides physics.dll and world.dll (loaded first by DLL_LoadWorld). gce.dll, the cinematic
 	// editor, never shipped.

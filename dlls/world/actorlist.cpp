@@ -90,7 +90,14 @@ alist_t *alist_destroy( alist_t *pList )
         {
             pEntity->think = NULL;
         }
-        alist_remove( pEntity );
+        // Taken out of this list. The entity's hook is not looked at for the monsters: an actor freed without
+        // alist_remove leaves its node, and its edict may hold another entity by now (a 48 byte
+        // monsterSpawnHook_t was read as a playerHook_t, past its end). The clients' list still goes through the
+        // entity: a sidekick leaves the AI info too.
+        if ( pList == client_list )
+            alist_remove( pEntity );
+        else
+            alist_remove( pList, pEntity );
 
         if( pNextNode == NULL )
 		{

@@ -17,11 +17,23 @@
 #
 # Expected from the app's CMakeLists: SDL3_INCLUDE_DIR, SDL3_LIBRARY and the
 # AndroidGraphicsLayer target (Swappy frame pacing, ANGLE shader cache).
+#
+# DK_HOST_BUILD: the same libraries for Linux x86_64, from android/host (its
+# CMakeLists sets the above), to run the game under ASan and UBSan.
 # -----------------------------------------------------------------------------
 
 set(DK_ANDROID "${DK_ROOT}/android")
 
 set(DK_ANDROID_COMMON_DEFINITIONS TONGUE_ENGLISH C_ONLY _REENTRANT)
+if(DK_HOST_BUILD)
+    list(APPEND DK_ANDROID_COMMON_DEFINITIONS DK_HOST_BUILD)
+    # android/log.h to stderr
+    set(DK_ANDROID_HOST_INCLUDE "${DK_ANDROID}/host/include")
+    set(DK_ANDROID_LOG_LIB "")
+else()
+    set(DK_ANDROID_HOST_INCLUDE "")
+    set(DK_ANDROID_LOG_LIB log)
+endif()
 
 # Only the libraries that Daikatana defines stay visible to dlsym: the game's DLL
 # entry points are DllExport (default visibility through __declspec, see
@@ -42,7 +54,8 @@ set(DK_ANDROID_COMMON_OPTIONS
 )
 
 function(dk_android_target TARGET)
-    target_include_directories(${TARGET} BEFORE PRIVATE "${DK_ANDROID}/include" "${DK_ANDROID}/glad")
+    target_include_directories(${TARGET} BEFORE PRIVATE "${DK_ANDROID}/include" "${DK_ANDROID}/glad"
+        ${DK_ANDROID_HOST_INCLUDE})
     target_include_directories(${TARGET} PRIVATE ${SDL3_INCLUDE_DIR})
     target_compile_definitions(${TARGET} PRIVATE ${DK_ANDROID_COMMON_DEFINITIONS})
     target_compile_options(${TARGET} PRIVATE ${DK_ANDROID_COMMON_OPTIONS})
@@ -64,7 +77,7 @@ function(dk_android_library TARGET DSP_FILE)
     target_link_options(${TARGET} PRIVATE "-Wl,-Bsymbolic")
     # dk_so.h: the DLL interface header of the non-Windows builds (world.cpp, weapons' main.cpp, com_main.cpp)
     target_include_directories(${TARGET} AFTER PRIVATE "${DK_BASE}/linux")
-    target_link_libraries(${TARGET} PRIVATE dk_platform ${SDL3_LIBRARY} log dl m)
+    target_link_libraries(${TARGET} PRIVATE dk_platform ${SDL3_LIBRARY} ${DK_ANDROID_LOG_LIB} dl m)
 endfunction()
 
 # --- libdk_platform.so --------------------------------------------------------
@@ -73,7 +86,10 @@ add_library(dk_platform SHARED
     "${DK_ANDROID}/dk_sdlnet.cpp"
 )
 dk_android_target(dk_platform)
-target_link_libraries(dk_platform PRIVATE ${SDL3_LIBRARY} log dl)
+# The compat header is force-included (-include) before the first line of these files: a #define there came too
+# late, fopen stayed dk_fopen inside dk_fopen itself (endless recursion, a crash at the first file the game opened).
+target_compile_definitions(dk_platform PRIVATE DK_PLATFORM_IMPLEMENTATION)
+target_link_libraries(dk_platform PRIVATE ${SDL3_LIBRARY} ${DK_ANDROID_LOG_LIB} dl)
 
 # --- sources ------------------------------------------------------------------
 # IonCommon: the inter-process path table sync (named file mappings of the Win32
@@ -160,4 +176,8 @@ if(DK_ENABLE_NEURAL_AI)
     target_link_libraries(daikatana PRIVATE dk_neural_ai)
 endif()
 
-message(STATUS "Daikatana Android build: ${ANDROID_ABI}, ${CMAKE_SIZEOF_VOID_P} byte pointers")
+if(DK_HOST_BUILD)
+    message(STATUS "Daikatana Android port, Linux host build: ${CMAKE_SIZEOF_VOID_P} byte pointers")
+else()
+    message(STATUS "Daikatana Android build: ${ANDROID_ABI}, ${CMAKE_SIZEOF_VOID_P} byte pointers")
+endif()

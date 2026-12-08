@@ -238,9 +238,10 @@ int FindFileInPack(pack_t *pak, const char *filename) {
     int top, bottom;
 //	int	count;
 
-    //set the initial top and bottom.
+    //set the initial top and bottom (both inclusive: the last entry is numfiles - 1; numfiles made the linear
+    //search below read the entry past the end of the array)
     top = 0;
-    bottom = pak->numfiles;
+    bottom = pak->numfiles - 1;
 //	count = 0;
 
     //search until top and bottom get close.

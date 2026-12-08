@@ -312,7 +312,9 @@ void R_DrawFogSurfaces()
 					unsigned	temp[128*128];
 					int			smax, tmax;
 
-					if ( ( pSurf->styles[map] >= 32 || pSurf->styles[map] == 0 ) && ( pSurf->dlightframe != r_framecount ) )
+					// the dlight test first: after a loop over every style (map == MAXLIGHTMAPS) the surface is here only
+					// for a dlight this frame, and styles[MAXLIGHTMAPS] (past the array) was read for nothing
+					if ( ( pSurf->dlightframe != r_framecount ) && ( pSurf->styles[map] >= 32 || pSurf->styles[map] == 0 ) )
 					{
 						smax = (pSurf->extents[0]>>4)+1;
 						tmax = (pSurf->extents[1]>>4)+1;

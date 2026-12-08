@@ -182,16 +182,15 @@ qboolean	dk_LoadServerModel (serverModel_t *sModel, int ModelIndex)
 	{
 		for (i = 0; i < modelHeader.num_frames; i++)
 		{
-			Frame2Ptr = (daliasframe2_t *) ((byte *) buffer + modelHeader.framesize * i);
-			strcpy (sModel->Frames [i].Name, Frame2Ptr->name);
+			// (the frames are framesize bytes apart, at any alignment: the name is taken by its offset)
+			strcpy (sModel->Frames [i].Name, (const char *) buffer + modelHeader.framesize * i + offsetof (daliasframe2_t, name));
 		}
 	}
 	else
 	{
 		for (i = 0; i < modelHeader.num_frames; i++)
 		{
-			FramePtr = (daliasframe_t *) ((byte *) buffer + modelHeader.framesize * i);
-			strcpy (sModel->Frames [i].Name, FramePtr->name);
+			strcpy (sModel->Frames [i].Name, (const char *) buffer + modelHeader.framesize * i + offsetof (daliasframe_t, name));
 		}
 	}
 

@@ -520,8 +520,11 @@ int P_ClientConnect( userEntity_t *self, char *userinfo, int loadgame )
 ///////////////////////////////////////////////////////////////////////////////
 
 //	Q2FIXME:	rename to something more appropriate, since this inits everything
-DllExport game_export_t *GetGameAPI (game_import_t *import)
+// void *(void *): the type the engine's loaders (Sys_GetGameAPI) call it through; a call through a pointer to
+// another function type is undefined
+DllExport void *GetGameAPI (void *importParms)
 {
+	game_import_t	*import = (game_import_t *) importParms;
 	char	dll_init_dir	[1024];
 
 	gi = *import;

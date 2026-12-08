@@ -34,9 +34,9 @@ IPlex* PASCAL IPlex::Create(IPlex*& pHead, UINT nMax, UINT cbElement)
 	return p;
 }
 
-void IPlex::FreeDataChain()     // free this one and links
+void PASCAL IPlex::FreeDataChain(IPlex *head)     // free this one and links
 {
-	IPlex* p = this;
+	IPlex* p = head;
 	while (p != NULL)
 	{
 		BYTE* bytes = (BYTE*) p;

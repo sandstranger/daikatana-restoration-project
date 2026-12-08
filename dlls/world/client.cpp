@@ -136,7 +136,7 @@ DllExport	void	dll_ClientDisconnect(userEntity_t *self);
 
 //	Q2 stuff
 DllExport	void	dll_ClientBegin (userEntity_t *self, int loadgame);
-DllExport	int		dll_ClientConnect (userEntity_t *self, void *userinfo, int loadgame);
+DllExport	int		dll_ClientConnect (userEntity_t *self, char *userinfo, int loadgame);
 DllExport	void	dll_ClientThink (userEntity_t *self, usercmd_t *ucmd, pmove_t *pm);
 DllExport	void	dll_ClientUserinfoChanged(edict_t *ent, char *userinfo);
 //DllExport	void	dll_ClientCommand (edict_t *ent);// SCG[1/23/00]: not used
@@ -5081,6 +5081,18 @@ void	give_weapons (userEntity_t *self)
 //	(forcing skins or names, etc) before copying it off.
 ///////////////////////////////////////////////////////////////////////////////
 
+// The client's own copy of its userinfo. userinfo is that copy itself when the game calls
+// dll_ClientUserinfoChanged(self, self->client->pers.userinfo): strncpy onto itself (overlapping memory) is
+// undefined, and there is nothing to copy.
+static void Client_StoreUserinfo (edict_t *ent, const char *userinfo)
+{
+	char *dest = ent->client->pers.userinfo;
+
+	if (userinfo == dest)
+		return;
+	strncpy (dest, userinfo, sizeof(ent->client->pers.userinfo)-1);
+}
+
 void	dll_ClientUserinfoChanged(edict_t *ent, char *userinfo)
 {
 	char	*s;
@@ -5119,7 +5131,7 @@ void	dll_ClientUserinfoChanged(edict_t *ent, char *userinfo)
 			}
 			TEAM_SetSkin(ent, userinfo);
 			// save off the userinfo in case we want to check something later
-			strncpy (ent->client->pers.userinfo, userinfo, sizeof(ent->client->pers.userinfo)-1);
+			Client_StoreUserinfo (ent, userinfo);
 			return;
 		}
 
@@ -5134,7 +5146,7 @@ void	dll_ClientUserinfoChanged(edict_t *ent, char *userinfo)
 		if (coop->value)
 		{
 			CoopSelectCharacter( ent, (char *)userinfo );
-			strncpy (ent->client->pers.userinfo, userinfo, sizeof(ent->client->pers.userinfo)-1);
+			Client_StoreUserinfo (ent, userinfo);
 			return;
 		}
 		else
@@ -5151,7 +5163,7 @@ void	dll_ClientUserinfoChanged(edict_t *ent, char *userinfo)
 	}
 
 	// save off the userinfo in case we want to check something later
-	strncpy (ent->client->pers.userinfo, userinfo, sizeof(ent->client->pers.userinfo)-1);
+	Client_StoreUserinfo (ent, userinfo);
 
 	// send the configstring
 	gstate->ConfigString (CS_PLAYERSKINS + playernum, va("%s\\%s\\%s\\%d", ent->netname, m, s, c) );
@@ -6265,7 +6277,7 @@ void dll_ClientDisconnect(userEntity_t *self)
 //
 //////////////////////////////////////////////////////////////////////////////
 
-int		dll_ClientConnect (userEntity_t *self, void *userinfo, int loadgame)
+int		dll_ClientConnect (userEntity_t *self, char *userinfo, int loadgame)
 {
 	gclient_t			*client;
 	client_persistant_t	saved;

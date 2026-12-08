@@ -22,20 +22,30 @@ char *CFileBuffer::FGetLine( char *string, int n )
 {
 	int nStringCounter = 0;
 	int nCounter = nPos;
-	while ( pBuffer[nCounter] != '\n' && pBuffer[nCounter] != '\r' && 
-			pBuffer[nCounter] != EOF && nPos < nNumChars-1 )
+
+	if ( !string || n <= 0 )
+	{
+		return NULL;
+	}
+
+	// The buffer holds the file's bytes alone (no terminator): both loops stop at its end, and at the size of the
+	// caller's string. The end was checked through nPos, which this loop does not move: the last line of a file
+	// without a line feed was read past the buffer.
+	while ( nCounter < nNumChars && pBuffer[nCounter] != '\n' && pBuffer[nCounter] != '\r' &&
+			pBuffer[nCounter] != EOF && nStringCounter < n - 1 )
 	{
 		string[nStringCounter++] = pBuffer[nCounter];
 		nCounter++;
 	}
-	
+
 	if ( nStringCounter == 0 )
 	{
 		return NULL;
 	}
 
 	// get rest of the line including line feed
-	while ( pBuffer[nCounter] == ' ' || pBuffer[nCounter] == '\n' || pBuffer[nCounter] == '\r' )
+	while ( nCounter < nNumChars && nStringCounter < n - 1 &&
+			( pBuffer[nCounter] == ' ' || pBuffer[nCounter] == '\n' || pBuffer[nCounter] == '\r' ) )
 	{
 		string[nStringCounter++] = pBuffer[nCounter];
 		nCounter++;

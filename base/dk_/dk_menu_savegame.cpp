@@ -559,9 +559,9 @@ void CMenuSubSavegame::FillGameInfo()
 	// fill in hiro's game info
 	game_info_t *curInfo = &game_info[GAME_INFO_HIRO];
 	strcpy(curInfo->name,"Hiro");
-	Com_sprintf(curInfo->stats[GAME_STAT_HEALTH],MAX_STAT_LEN,"%d",*(stats + STAT_HEALTH));
-	Com_sprintf(curInfo->stats[GAME_STAT_ARMOR],MAX_STAT_LEN,"%d",*(stats + STAT_ARMOR));
-	Com_sprintf(curInfo->stats[GAME_STAT_LEVEL],MAX_STAT_LEN,"%d",*(stats + STAT_LEVEL));
+	Com_sprintf(curInfo->stats[GAME_STAT_HEALTH],MAX_STAT_LEN,"%d",(int)*(stats + STAT_HEALTH));
+	Com_sprintf(curInfo->stats[GAME_STAT_ARMOR],MAX_STAT_LEN,"%d",(int)*(stats + STAT_ARMOR));
+	Com_sprintf(curInfo->stats[GAME_STAT_LEVEL],MAX_STAT_LEN,"%d",(int)*(stats + STAT_LEVEL));
 
 	long health;
 	// fill in superfly's game info
@@ -570,8 +570,8 @@ void CMenuSubSavegame::FillGameInfo()
 	health = *(stats + STAT_SUPERFLY_HEALTH);
 	if (health)
 	{
-		Com_sprintf(curInfo->stats[GAME_STAT_HEALTH],MAX_STAT_LEN,"%d",health);
-		Com_sprintf(curInfo->stats[GAME_STAT_ARMOR],MAX_STAT_LEN,"%d",*(stats + STAT_SUPERFLY_ARMOR));
+		Com_sprintf(curInfo->stats[GAME_STAT_HEALTH],MAX_STAT_LEN,"%d",(int)health);
+		Com_sprintf(curInfo->stats[GAME_STAT_ARMOR],MAX_STAT_LEN,"%d",(int)*(stats + STAT_SUPERFLY_ARMOR));
 	}
 	else
 	{
@@ -587,8 +587,8 @@ void CMenuSubSavegame::FillGameInfo()
 
 	if (health)
 	{
-		Com_sprintf(curInfo->stats[GAME_STAT_HEALTH],MAX_STAT_LEN,"%d",health);
-		Com_sprintf(curInfo->stats[GAME_STAT_ARMOR],MAX_STAT_LEN,"%d",*(stats + STAT_MIKIKO_ARMOR));
+		Com_sprintf(curInfo->stats[GAME_STAT_HEALTH],MAX_STAT_LEN,"%d",(int)health);
+		Com_sprintf(curInfo->stats[GAME_STAT_ARMOR],MAX_STAT_LEN,"%d",(int)*(stats + STAT_MIKIKO_ARMOR));
 	}
 	else
 	{
