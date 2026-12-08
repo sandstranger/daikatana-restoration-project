@@ -280,8 +280,25 @@ void ScaleDownScreenShot(byte *dst, byte *src, int dstWidth, int dstHeight, int 
 ** The savegame picture: asked for when the menu opens (the game draws its world once more in that frame,
 ** cl_scrn.cpp), read right after the world view (RenderFrame). The window was read when asked before: between
 ** frames its back buffer holds nothing defined (EGL_BUFFER_DESTROYED), and the read stalled the GPU.
+** The save menu writes it to shot.tga as it opens (its preview, and the picture SV_WriteHeaderFile copies into the
+** save), in the frame that asks for it, before the read: that file was the cleared buffer, every preview black. A
+** write asked for before the read waits for it (savegameShotFile).
 */
 static qboolean savegameShotPending;
+static char savegameShotFile[MAX_OSPATH];
+
+static void WriteSavegameShot( const char *filename )
+{
+	FILE *f = fopen( filename, "wb" );
+
+	if( f == NULL )
+	{
+		ri.Con_Printf( PRINT_ALL, "Failed to open %s\n", filename );
+		return;
+	}
+	fwrite( pSavegamePic, 1, IMAGE_SIZE, f );
+	fclose( f );
+}
 
 void GetSavegameScreenShot()
 {
@@ -301,6 +318,7 @@ void GetSavegameScreenShot()
 	pSavegamePic[16]	= 24;	// pixel size
 
 	savegameShotPending = true;
+	savegameShotFile[0] = 0;
 }
 
 void R_TakePendingSavegameShot()
@@ -311,14 +329,22 @@ void R_TakePendingSavegameShot()
 		return;
 	savegameShotPending = false;
 
-	byte *buffer = ( byte * ) ri.X_Malloc( vid.width * vid.height * 3, MEM_TAG_MISC );
-	memset (buffer, 0, 18);
+	byte *buffer = ( byte * ) ri.X_Malloc( vid.width * vid.height * 4, MEM_TAG_MISC );
+	const int pixels = vid.width * vid.height;
 
-	// rows of width * 3 bytes, not padded to 4 (the buffer has no room for the padding)
-	qglPixelStorei( GL_PACK_ALIGNMENT, 1 );
-	qglReadPixels( 0, 0, vid.width, vid.height, GL_RGB, GL_UNSIGNED_BYTE, buffer );
-	qglPixelStorei( GL_PACK_ALIGNMENT, 4 );
-	
+	// RGBA with unsigned bytes: the one format GLES guarantees for glReadPixels (GL_RGB is the implementation's
+	// choice, or an error that leaves the buffer as it was). Rows of 4-byte pixels need no pack alignment.
+	memset( buffer, 0, pixels * 4 );
+	qglReadPixels( 0, 0, vid.width, vid.height, GL_RGBA, GL_UNSIGNED_BYTE, buffer );
+
+	// to the RGB rows ScaleDownScreenShot reads, in place (each pixel moves down, never over one not read yet)
+	for( i = 0; i < pixels; i++ )
+	{
+		buffer[i * 3 + 0] = buffer[i * 4 + 0];
+		buffer[i * 3 + 1] = buffer[i * 4 + 1];
+		buffer[i * 3 + 2] = buffer[i * 4 + 2];
+	}
+
 	ScaleDownScreenShot(pSavegamePic + IMAGE_START,buffer,SCREENSHOT_WIDTH,SCREENSHOT_HEIGHT,vid.width,vid.height);
 
 	// swap rgb to bgr
@@ -330,6 +356,13 @@ void R_TakePendingSavegameShot()
 	}
 
 	ri.X_Free( buffer );
+
+	// the save menu's shot.tga, asked for before this read
+	if( savegameShotFile[0] )
+	{
+		WriteSavegameShot( savegameShotFile );
+		savegameShotFile[0] = 0;
+	}
 }
 
 void ClearSavegameScreenShot()
@@ -344,13 +377,13 @@ void ClearSavegameScreenShot()
 	ri.X_Free( pSavegamePic );
 	pSavegamePic = NULL;
 	savegameShotPending = false;
+	savegameShotFile[0] = 0;
 }
 
 void SaveSavegameScreenShot( char *path, char *savename )
 {
-	FILE		*f;
 	char		name[32];
-	char		filename[128];
+	char		filename[MAX_OSPATH];
 
 	_splitpath( savename, NULL, NULL, name, NULL );
 
@@ -368,12 +401,12 @@ void SaveSavegameScreenShot( char *path, char *savename )
 	else
 		Com_sprintf( filename,sizeof(filename), "%s%s.tga", path, name );
 
-	f = fopen( filename, "wb" );
-
-	if( f == NULL )
+	// not read yet (the menu opened in this frame): written right after the read
+	if( savegameShotPending )
 	{
-		ri.Con_Printf( PRINT_ALL, "Failed to open %s\n", filename );
+		Com_sprintf( savegameShotFile, sizeof( savegameShotFile ), "%s", filename );
+		return;
 	}
-	fwrite( pSavegamePic, 1, IMAGE_SIZE, f );
-	fclose( f );
+
+	WriteSavegameShot( filename );
 }
