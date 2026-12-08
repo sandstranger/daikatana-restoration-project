@@ -6,8 +6,15 @@
  * events), its axes and buttons.
  *
  * DK_INPUT_SCRIPT=<file>, one step per line: <frame> <command> [args]
+ *   start <file>                         (no frame) the frames are counted from the first one that file exists in,
+ *                                        relative to the game's folder: the cfg writes it once the level is loaded
+ *                                        (condump after "map": those commands run when the client is in the game),
+ *                                        so the frames do not depend on how long the load took (ASan, qemu)
+ *   wait <file>                          the frames stop counting until that file exists (after a level loaded
+ *                                        again: "load x;condump y" - the commands after a load run once the client
+ *                                        is back in the game)
  *   key <scancode name> down|up|tap     (SDL_GetScancodeFromName: "W", "Grave", "Return", "Up", "Left Ctrl", ...)
- *   type <text>                          taps of the keys of the text (letters, digits, space, - _ . /)
+ *   type <text>                          taps of the keys of the text (letters, digits, space, - _ . / ;)
  *   mmove <dx> <dy>    mbutton <1|2|3> down|up|tap    wheel <n>
  *   padattach    paddetach    padaxis <0..5> <-32768..32767>    padbutton <0..14> down|up|tap
  *   log <text>
@@ -20,6 +27,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 typedef struct
 {
@@ -33,6 +41,8 @@ static step_t steps[MAX_STEPS];
 static int step_count = -1;
 static int next_step;
 static int frame;
+static char start_file[256];
+static char wait_file[256];
 
 typedef struct
 {
@@ -68,16 +78,25 @@ static void load_script(void)
         line[strcspn(line, "\r\n")] = 0;
         if (!line[0] || line[0] == '#')
             continue;
+        if (!strncmp(line, "start ", 6))
+        {
+            snprintf(start_file, sizeof(start_file), "%s", line + 6);
+            remove(start_file);     /* a previous run's */
+            continue;
+        }
         s->args[0] = 0;
         if (sscanf(line, "%d %15s %n", &s->frame, s->cmd, &n) >= 2)
         {
             if (n > 0)
                 snprintf(s->args, sizeof(s->args), "%s", line + n);
+            if (!strcmp(s->cmd, "wait"))
+                remove(s->args);    /* a previous run's */
             step_count++;
         }
     }
     fclose(f);
-    fprintf(stderr, "[input] %d steps from %s\n", step_count, path);
+    fprintf(stderr, "[input] %d steps from %s%s%s\n", step_count, path, start_file[0] ? ", starting when there is " : "",
+        start_file);
 }
 
 static void later(int kind, int code)
@@ -121,8 +140,9 @@ static void send_button(SDL_Window *window, int button, bool down)
     SDL_PushEvent(&ev);
 }
 
-static SDL_Scancode char_scancode(char c)
+static SDL_Scancode char_scancode(char c, bool *shift)
 {
+    *shift = c == '_' || (c >= 'A' && c <= 'Z');
     if (c >= 'a' && c <= 'z')
         return (SDL_Scancode)(SDL_SCANCODE_A + (c - 'a'));
     if (c >= 'A' && c <= 'Z')
@@ -136,6 +156,7 @@ static SDL_Scancode char_scancode(char c)
     case '-': case '_': return SDL_SCANCODE_MINUS;
     case '.': return SDL_SCANCODE_PERIOD;
     case '/': return SDL_SCANCODE_SLASH;
+    case ';': return SDL_SCANCODE_SEMICOLON;
     default: return SDL_SCANCODE_UNKNOWN;
     }
 }
@@ -203,16 +224,23 @@ static void run_step(SDL_Window *window, const step_t *s)
                 later(0, sc);
         }
     }
+    else if (!strcmp(s->cmd, "wait"))
+        snprintf(wait_file, sizeof(wait_file), "%s", s->args);
     else if (!strcmp(s->cmd, "type"))
     {
         /* down and up of each character in this frame, in order */
         for (const char *p = s->args; *p; p++)
         {
-            SDL_Scancode sc = char_scancode(*p);
+            bool shift;
+            SDL_Scancode sc = char_scancode(*p, &shift);
             if (sc != SDL_SCANCODE_UNKNOWN)
             {
+                if (shift)
+                    send_key(window, SDL_SCANCODE_LSHIFT, true);
                 send_key(window, sc, true);
                 send_key(window, sc, false);
+                if (shift)
+                    send_key(window, SDL_SCANCODE_LSHIFT, false);
             }
         }
     }
@@ -289,6 +317,20 @@ static void run_frame(SDL_Window *window)
 
     if (step_count < 0)
         load_script();
+    if (start_file[0])
+    {
+        if (access(start_file, F_OK) != 0)
+            return;
+        fprintf(stderr, "[input] %s: the script starts\n", start_file);
+        start_file[0] = 0;
+    }
+    if (wait_file[0])
+    {
+        if (access(wait_file, F_OK) != 0)
+            return;
+        fprintf(stderr, "[input] %s: the script goes on\n", wait_file);
+        wait_file[0] = 0;
+    }
     frame++;
     for (i = 0; i < release_count;)
     {

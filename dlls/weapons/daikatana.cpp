@@ -438,7 +438,7 @@ void *daikatana_command(struct userInventory_s *inv, char *commandStr, void *dat
 void daikatana_SetAttack(userEntity_t *self, int index)
 {
 	playerHook_t *phook=(playerHook_t *)self->userHook;
-	daikatana_t *dk_melee=(daikatana_t *)self->curWeapon;
+	daikatana_t *dk_melee=(daikatana_t *)weaponCurrent(self,winfo);
 	if (!phook || !dk_melee)
 		return;
 
@@ -521,7 +521,7 @@ void daikatana_followThrough(userEntity_t *self)
 		return;
 
 	userEntity_t *weap = (userEntity_t *)self->client->ps.weapon;
-	daikatana_t *dk_melee=(daikatana_t *)self->curWeapon;
+	daikatana_t *dk_melee=(daikatana_t *)weaponCurrent(self,winfo);
 
 	// some sanity checking
 	if ( (!dk_melee) || (!weap) || (stricmp(weap->className,"weapon_daikatana")) )
@@ -561,7 +561,7 @@ void daikatana_followThrough(userEntity_t *self)
 void daikatana_think(userEntity_t *self)
 {
 	userEntity_t *weap = (userEntity_t *)self->client->ps.weapon;
-	daikatana_t *dk_melee=(daikatana_t *)self->curWeapon;
+	daikatana_t *dk_melee=(daikatana_t *)weaponCurrent(self,winfo);
 	playerHook_t *phook=(playerHook_t *)self->userHook;
 
 	if (!phook)
@@ -876,7 +876,7 @@ void daikatana_attack ( userEntity_t *self, daikatanaHitInfo_t &hit)
 //					type			 != -1 to force a sound
 void daikatana_playSound(userEntity_t *self, int type, int snd)
 {
-	daikatana_t *dk_melee=(daikatana_t *)self->curWeapon;
+	daikatana_t *dk_melee=(daikatana_t *)weaponCurrent(self,winfo);
 	if (!dk_melee)
 		return;
 
@@ -916,7 +916,7 @@ void daikatana_playSound(userEntity_t *self, int type, int snd)
 //---------------------------------------------------------------------------
 void daikatana_use(userInventory_s *ptr, userEntity_t *self)
 {
-	daikatana_t *dk_melee=(daikatana_t *)self->curWeapon;
+	daikatana_t *dk_melee=(daikatana_t *)weaponCurrent(self,winfo);
 	playerHook_t *phook=(playerHook_t *)self->userHook;
 
 	if (!dk_melee || !phook)

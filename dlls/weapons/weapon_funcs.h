@@ -106,6 +106,13 @@ void *winfoGenericCommand(weaponInfo_t *winfo,userInventory_t *inv,char *command
 void *ammoGenericCommand(userInventory_t *ptr,char *commandStr,void *data);
 CVector weaponHandVector(userEntity_t *ent,CVector &fpos,CVector &hpos);
 userEntity_t *selectWeapon(userEntity_t *owner,char *weaponName,char *modelName, byte enable_crosshair);
+// Each weapon's item is its own struct (weapon_t first, then the weapon's fields: daikatana_t, ripgun_t...) and
+// self->curWeapon is whichever weapon is selected: cast to one weapon's struct while another is selected, the
+// fields read and written past a smaller item's end.
+// owner->curWeapon if it is winfo's weapon, else NULL
+userInventory_t *weaponCurrent(userEntity_t *owner, weaponInfo_t *winfo);
+// owner's item of winfo's weapon, selected or not (a weapon's own entities: its controller, beam, light)
+userInventory_t *weaponOwned(userEntity_t *owner, weaponInfo_t *winfo);
 void weaponEntRemove(userEntity_t *self);
 void weaponEntThink(userEntity_t *self);
 void frameUpdate(userEntity_t *self);

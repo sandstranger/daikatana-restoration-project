@@ -828,8 +828,9 @@ ammo_t* ammoAdd(userEntity_t* self, int amount, weaponInfo_t* winfo)
 //---------------------------------------------------------------------------
 void* winfoGenericCommand(weaponInfo_t* winfo, userInventory_t* inv, char* commandStr, void* data)
 {
+	// (data is the entity for "ambient" only: the other commands give a killerInfo_t, an int, the address of a
+	// pointer - weaponSelect's "winfo" - and self->userHook was read from there)
 	userEntity_t* self = (userEntity_t*)data;
-	playerHook_t* phook = (playerHook_t*)self->userHook;
 	weapon_t* weapon = (weapon_t*)inv;
 
 	if (!stricmp(commandStr, "death_msg"))
@@ -898,7 +899,8 @@ void* winfoGenericCommand(weaponInfo_t* winfo, userInventory_t* inv, char* comma
 	}
 	else if (!stricmp(commandStr, "ambient"))
 	{
-		if (gstate->bCinematicPlaying)
+		playerHook_t* phook = self ? (playerHook_t*)self->userHook : NULL;
+		if (gstate->bCinematicPlaying || !phook)
 			return NULL;
 
 		float animtime = winfoNumFrames(ANIM_AMBIENT_STD) * .05;
@@ -1019,6 +1021,57 @@ int weaponDllInit(weaponInfo_t* winfo)
 	return(sizeof(userEntity_t) + sizeof(serverState_t));
 }
 
+// The console calls a command as void (edict_s *). A weapon's select command (command[1] of its table, the
+// WPCMDS_SELC one) is a select function, short (userEntity_t *), cast: it was called through another function type
+// (undefined; a crash under CFI). The command is registered as weaponSelectCommand, which calls the select function
+// cast back to its own type, found by the command's name (the weapons of one slot share a command; as AddCommand
+// did, the last one registered under a name is the one called).
+#define MAX_SELECT_COMMANDS 64
+static struct
+{
+	char* text;
+	select_t select;
+} selectCommands[MAX_SELECT_COMMANDS];
+static int selectCommandCount;
+
+static void weaponSelectCommand(struct edict_s* self)
+{
+	char* name = gstate->GetArgv(0);
+
+	for (int i = 0; name && i < selectCommandCount; i++)
+	{
+		if (!stricmp(selectCommands[i].text, name))
+		{
+			selectCommands[i].select(self);
+			return;
+		}
+	}
+}
+
+static void weaponAddSelectCommand(weaponCmd_t* cmd)
+{
+	if (!cmd->text || !cmd->func)
+		return;
+	int i;
+	for (i = 0; i < selectCommandCount; i++)
+	{
+		if (!stricmp(selectCommands[i].text, cmd->text))
+			break;
+	}
+	if (i == selectCommandCount)
+	{
+		if (selectCommandCount == MAX_SELECT_COMMANDS)
+		{
+			gstate->AddCommand(cmd->text, cmd->func);
+			return;
+		}
+		selectCommandCount++;
+	}
+	selectCommands[i].text = cmd->text;
+	selectCommands[i].select = (select_t)cmd->func;
+	gstate->AddCommand(cmd->text, weaponSelectCommand);
+}
+
 //---------------------------------------------------------------------------
 // weaponLevelInit()
 //---------------------------------------------------------------------------
@@ -1064,7 +1117,7 @@ void weaponLevelInit(weaponInfo_t* winfo)
 		}
 	*/
 	cmd = &winfo->command[1];
-	gstate->AddCommand(cmd->text, cmd->func);
+	weaponAddSelectCommand(cmd);
 
 	//gstate->AddCommand("grapple", grapple_Cmd);     // unused
 
@@ -1302,6 +1355,24 @@ DllExport void dll_weapon_reinit_3p_models(userEntity_t* self)
 	}
 }
 
+userInventory_t* weaponCurrent(userEntity_t* owner, weaponInfo_t* winfo)
+{
+	userInventory_t* item = owner ? owner->curWeapon : NULL;
+
+	if (!item || !item->name || !winfo || !winfo->weaponName || stricmp(item->name, winfo->weaponName))
+		return NULL;
+	return item;
+}
+
+userInventory_t* weaponOwned(userEntity_t* owner, weaponInfo_t* winfo)
+{
+	userInventory_t* item = weaponCurrent(owner, winfo);
+
+	if (!item && owner && owner->inventory && winfo && winfo->weaponName)
+		item = gstate->InventoryFindItem(owner->inventory, winfo->weaponName);
+	return item;
+}
+
 //---------------------------------------------------------------------------
 // selectWeapon()
 //---------------------------------------------------------------------------
@@ -1326,6 +1397,13 @@ userEntity_t* selectWeapon(userEntity_t* owner, char* weaponName, char* modelNam
 	if (!(inv = gstate->InventoryFindItem(owner->inventory, weaponName)))
 		return(NULL);
 
+	// the old weapon's frame function (its attack, its shot) is not called on the new weapon: it takes curWeapon for
+	// its own item (a caught discus selects the discus at once, and the daikatana's attack wrote past the discus)
+	if (phook && owner->curWeapon != inv)
+	{
+		phook->fxFrameFunc = NULL;
+		phook->fxFrameNum = -1;
+	}
 	owner->curWeapon = inv;
 
 	// SCG[10/24/99]: The following only needs to be done for clients

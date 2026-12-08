@@ -18,6 +18,13 @@ set(CMAKE_TRY_COMPILE_PLATFORM_VARIABLES DK_ARCH DK_SYSROOT DK_CLANG_VERSION)
 if(NOT DK_SYSROOT OR NOT EXISTS "${DK_SYSROOT}/usr/include")
     message(FATAL_ERROR "toolchain-linux32.cmake: DK_SYSROOT=<root of the target architecture>")
 endif()
+# clang finds libstdc++'s headers as <root>/lib/gcc/<triple>/<N>/../../../../include/c++/<N> and the depfiles keep
+# that path made short: <root>/include/c++/<N>. A merged-/usr root has no /include: ninja then takes those headers
+# for missing and rebuilds everything every time. <root>/include -> usr/include (the root belongs to root: sudo ln).
+if(NOT EXISTS "${DK_SYSROOT}/include")
+    message(WARNING "toolchain-linux32.cmake: no ${DK_SYSROOT}/include - every build will rebuild everything "
+        "(sudo ln -s usr/include ${DK_SYSROOT}/include)")
+endif()
 set(DK_CLANG_VERSION "18" CACHE STRING "the clang the root's compiler-rt was built for")
 
 if(DK_ARCH STREQUAL "armhf")

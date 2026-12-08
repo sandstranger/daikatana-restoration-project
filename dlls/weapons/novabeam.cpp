@@ -141,7 +141,7 @@ void *novabeam_command(struct userInventory_s *inv, char *commandStr, void *data
     }
     else if ( !stricmp(commandStr, "change") )
     {
-        novabeam_t *novabeam=(novabeam_t *)self->curWeapon;
+        novabeam_t *novabeam=(novabeam_t *)inv;
 
         winfoAnimate(winfo,(userEntity_t *)data,ANIM_AWAY_STD,FRAME_ONCE|FRAME_WEAPON,.05);
 
@@ -258,16 +258,24 @@ void novabeam_think(userEntity_t *self)
 {
     userEntity_t *owner=self->owner,*went=(userEntity_t *)owner->client->ps.weapon;;
     playerHook_t *phook=(playerHook_t *)owner->userHook;
-    novabeam_t *novabeam=(novabeam_t *)owner->curWeapon;
+    novabeam_t *novabeam=(novabeam_t *)weaponCurrent(owner,winfo);
 //    weapon_t *weapont=(weapon_t *)owner->curWeapon;// SCG[1/24/00]: not used
     CVector start,end, dir, offset, ang;
     trace_t tr;
     float timeLeft;
     short ammo;
 
-    // player dead?
-    if ( self->owner->curWeapon == NULL )
+    // player dead? (or the novabeam no longer selected)
+    if ( novabeam == NULL )
     {
+        // its item lets go of it, as when it runs out below: its "change" would remove the edict again (by then
+        // maybe another entity's)
+        novabeam_t *own=(novabeam_t *)weaponOwned(owner,winfo);
+        if ( own && own->beam == self )
+        {
+            own->changekill = 0;
+            own->beam = NULL;
+        }
         RELIABLE_UNTRACK(self);
         self->remove (self);
         return;

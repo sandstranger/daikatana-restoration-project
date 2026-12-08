@@ -151,7 +151,7 @@ void *ripgun_command(struct userInventory_s *inv, char *commandStr, void *data)
 
     if ( !stricmp(commandStr, "change") )
     {
-        ripgun_t *ripgun=(ripgun_t *)self->curWeapon;
+        ripgun_t *ripgun=(ripgun_t *)inv;
 
         // weapon deselected, stop firing
         ripgun->killtime=gstate->time;
@@ -270,7 +270,8 @@ void ripgun_lock(userEntity_t *self)
 //---------------------------------------------------------------------------
 void ripgun_shootThink(userEntity_t *self)
 {
-    ripgun_t *ripgun=(ripgun_t *)self->owner->curWeapon;
+    // (its own ripgun: once another weapon is selected its "change" set killtime and stopfiring there)
+    ripgun_t *ripgun=(ripgun_t *)weaponOwned(self->owner,winfo);
     userEntity_t *went=(userEntity_t *)self->owner->client->ps.weapon;
     userEntity_t *owner=self->owner;
 
@@ -492,7 +493,7 @@ void ripgun_shootTracer(userEntity_t *self,CVector &start,CVector &end)
 void ripgun_removeController(userEntity_t *self)
 {
 	RELIABLE_UNTRACK(self);
-    ripgun_t *ripgun=(ripgun_t *)self->owner->curWeapon;
+    ripgun_t *ripgun=(ripgun_t *)weaponOwned(self->owner,winfo);
 	winfoStopLooped(self->owner);
 	if (ripgun)
 	{

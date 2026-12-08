@@ -147,12 +147,12 @@ short hammerSelect(userEntity_t *self)
 void *hammerCommand(struct userInventory_s *inv, char *commandStr, void *data)
 {
     userEntity_t *self=(userEntity_t *)data;
-    playerHook_t *phook=(playerHook_t *)self->userHook;
 
     if ( !stricmp(commandStr,"ambient") )
     {
 		return NULL;
-        hammer_t *hammer=(hammer_t *)self->curWeapon;
+        playerHook_t *phook=(playerHook_t *)self->userHook;
+        hammer_t *hammer=(hammer_t *)inv;
 
         if ( gstate->time > hammer->smashtime )
             winfoAnimate(winfo,self,ANIM_AMBIENT_STD,FRAME_ONCE|FRAME_WEAPON|FRAME_NODELAY,.05);
@@ -209,14 +209,19 @@ void hammerThink(userEntity_t *self)
     userEntity_t    *weapon=(userEntity_t *)owner->client->ps.weapon;
     playerHook_t    *phook=(playerHook_t *)owner->userHook;
     hammerHook_t    *hook=(hammerHook_t *)self->userHook;
-    hammer_t        *hammer=(hammer_t *)owner->curWeapon;
+    // (it animates the selected weapon's model: the hammer's while it is selected)
+    hammer_t        *hammer=(hammer_t *)weaponCurrent(owner,winfo);
 //    short           killquake=false;// SCG[1/24/00]: not used
     int             iHitSound;
     CVector         vecCrackEarth;
 
 
+    // (the hammer no longer selected: the swing ends - it stayed, never thinking again)
     if(!hammer || !hook)
+    {
+        self->remove(self);
         return;
+    }
     // time to smash hammer on the ground
     if ( hammer->smashtime > 0 )
     {

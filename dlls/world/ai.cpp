@@ -432,10 +432,14 @@ TASK_PTR TASK_Allocate( TASKTYPE nNewTaskType, char *szString, const float fValu
 // Note:
 //
 // ----------------------------------------------------------------------------
+static void TASK_DeferredFree( TASK_PTR pTask );
+
 TASK_PTR TASK_Delete( TASK_PTR pTask )
 {
 	//delete pTask;
-	gstate->X_Free(pTask);
+	// (released later, as TASKQUEUE_RemoveCurrentTask's: a goal removed whole - GOAL_Delete, TASKQUEUE_Delete -
+	// freed its tasks while the think that removed it still moved toward one's destPoint)
+	TASK_DeferredFree( pTask );
 
 	return NULL;
 }
@@ -828,9 +832,10 @@ TASK_PTR TASKQUEUE_GetCurrentTask( TASKQUEUE_PTR pTaskQueue )
 ** (destPoint): AI_HandleCollisionWithEntities removes the current task, then AI_FindPathAroundEntity and the
 ** AI_MoveTowardPoint that called it go on tracing toward its destPoint - a use after free (on Windows the freed
 ** block kept its values). A removed task's memory is released TASK_DEFERRED_FREES removals later, long after the
-** think that removed it returned. MEM_TAG_AI is never freed by tag, so the pointers kept here stay valid.
+** think that removed it returned (TASK_Delete's too: a goal deleted with its task queue). MEM_TAG_AI is never freed
+** by tag, so the pointers kept here stay valid.
 */
-#define TASK_DEFERRED_FREES 256
+#define TASK_DEFERRED_FREES 1024
 static TASK_PTR taskDeferredFrees[TASK_DEFERRED_FREES];
 static int taskDeferredFreeNext;
 

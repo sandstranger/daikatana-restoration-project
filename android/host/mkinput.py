@@ -105,12 +105,12 @@ for item in range(12):
     tap('Up', 6)
     tap('Escape', 15)          # back
     tap('Escape', 25)          # out of the menu
-# the console over the menu
+# the tilde over the menu leaves it (keys.cpp, "5.08 dsn allow tilde to escape from menu"), then opens the console
 tap('Escape', 20)
+tap('`', 20)
 tap('`', 10)
-console_line('echo console over the menu')
+console_line('echo console after the menu')
 tap('`', 10)
-tap('Escape', 25)
 
 # --- save and load typed in the console
 at('log save load', 1)
@@ -118,8 +118,10 @@ tap('`', 10)
 console_line('save dksaninput')
 tap('`', 60)
 tap('`', 10)
-console_line('load dksaninput')
-tap('`', 200)
+# the commands after a load run once the client is back in the game: condump writes the file the script waits for
+# (the level loads again: the frames of the load screen are not counted). The load closes the console.
+console_line('load dksaninput;condump dksan_%s_loaded' % name)
+at('wait data/dksan_%s_loaded.txt' % name, 30)
 tap('`', 10)
 console_line('echo after load')
 tap('`', 30)
@@ -128,13 +130,17 @@ tap('`', 10)
 console_line('quit')
 last = f[0]
 
-open('%s/%s.txt' % (out, name), 'w', newline='\n').write('\n'.join('%d %s' % s for s in steps) + '\n')
+# the frames count from the level loaded: the cfg condumps this file after the map (input_harness.c, "start")
+ready = 'data/dksan_%s_ready.txt' % name
+open('%s/%s.txt' % (out, name), 'w', newline='\n').write('start %s\n' % ready +
+                                                          '\n'.join('%d %s' % s for s in steps) + '\n')
 waits = int((last * scale) / 50) * 3 + 100   # a fallback: the harness quits through the console
 cfg = ['alias w10 "wait;wait;wait;wait;wait;wait;wait;wait;wait;wait"',
        'alias w50 "w10;w10;w10;w10;w10"',
        'set sv_cinematics 0', 'set developer 1', 'set in_joystick 1', 'set in_mouse 1', 'set unlimited_saves 1',
-       'map %s' % mapname, '']
+       'map %s' % mapname, 'condump dksan_%s_ready' % name, '']
 # (no waits after the map: the commands typed in the console are added after the buffer's contents; the
-# harness types quit at the end, run_sanitizers.sh's timeout is the fallback)
+# harness types quit at the end, run_sanitizers.sh's timeout is the fallback. The commands after "map" run once the
+# client is in the game: condump then writes the file the script starts at)
 open('%s/%s.cfg' % (out, name), 'w', newline='\n').write('\n'.join(cfg))
 print(name, len(steps), 'steps, last frame', int(last * scale), 'waits', waits * 50)

@@ -120,8 +120,6 @@ short flashlight_select(userEntity_t *self)
 void *flashlight_command(struct userInventory_s *inv, char *commandStr, void *data)
 {
     flashlight_t *flashlight=(flashlight_t *)inv;
-    userEntity_t *self=(userEntity_t *)data;
-    playerHook_t *phook=(playerHook_t *)self->userHook;
 
     if ( !stricmp(commandStr,"ammo_count") )
     {
@@ -181,9 +179,15 @@ void flashlight_use(userInventory_s *ptr, userEntity_t *self)
 //---------------------------------------------------------------------------
 void flashlight_think(userEntity_t *self)
 {
-    flashlight_t *flashlight=(flashlight_t *)self->owner->curWeapon;
+    flashlight_t *flashlight=(flashlight_t *)weaponOwned(self->owner,winfo);
     CVector start,end,dir;
     float power;
+
+    if ( !flashlight )
+    {
+        self->remove (self);
+        return;
+    }
 
     // determine battery strength (from ammo)
     weaponUseAmmo(self->owner,false);
