@@ -1476,6 +1476,12 @@ void IN_Init(void)
     in_mouse = Cvar_Get("in_mouse", "1", CVAR_ARCHIVE);
 
 #ifdef __ANDROID__
+    /* The game starts in the foreground: SCR_UpdateScreen draws nothing until in_appactive, which on Android only the
+       lifecycle events set (no focus events here) - and SDL sends them on a change only: a pause and a resume queued
+       together (the Bluetooth permission dialog at the gamepads' start) cancel out in its lifecycle queue. It never
+       went active: not one frame was presented, a black screen. */
+    IN_Activate(true);
+
     // a gamepad works as soon as it is connected
     in_joystick = Cvar_Get("in_joystick", "1", CVAR_ARCHIVE);
     joy_twinstick = Cvar_Get("joy_twinstick", "1", CVAR_ARCHIVE);
