@@ -394,6 +394,13 @@ MIX_Mixer *MIX_CreateMixerDevice(SDL_AudioDeviceID devid, const SDL_AudioSpec *s
     SDL_AudioSpec deviceSpec{};
     int frames = 0;
     int freq = spec ? spec->freq : 0;
+#ifdef __ANDROID__
+    /* Android mixes at 48 kHz: what SDL reports for the default device (44100) made AAudio drop the low latency
+       path for a resampled one (the log: "perfMode changed from 12 to 10"). The game's sounds (11/22/44 kHz) are
+       converted by the mixer's audio stream anyway. */
+    if (freq <= 0)
+        freq = 48000;
+#endif
     if (freq <= 0 && SDL_GetAudioDeviceFormat(devid, &deviceSpec, &frames))
         freq = deviceSpec.freq;
     mixer->spec.format = SDL_AUDIO_F32;

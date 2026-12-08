@@ -614,9 +614,28 @@ void VID_Shutdown (void)
 
 
 //takes a paramter from 0.5f to 1.3f, with 1.3f being brightest.
+/* The brightness the video menu shows (0.5 .. 2.0: 50% .. 200%) and vid_gamma, the exponent of the textures' gamma
+   table (gl_image.cpp: 255 * x^vid_gamma, lower is brighter). Up to 1.3 the original menu's line, vid_gamma = 1.8 -
+   brightness (its brightest, 1.3, is 0.5); above it the exponent halves once more by 2.0 (0.25): the old line went
+   through 0 at 1.8, a negative exponent past it. */
+float VID_GammaFromBrightness(float brightness) {
+    if (brightness <= 1.3f)
+        return 1.8f - brightness;
+    if (brightness > 2.0f)
+        brightness = 2.0f;
+    return 0.5f * powf(0.5f, (brightness - 1.3f) / 0.7f);
+}
+
+float VID_BrightnessFromGamma(float gamma) {
+    if (gamma >= 0.5f)
+        return 1.8f - gamma;
+    if (gamma <= 0.25f)
+        return 2.0f;
+    return 1.3f + 0.7f * log2f(0.5f / gamma);
+}
+
 void VID_SetGamma(float gamma) {
-    //invert the range that was given.
-    gamma = 0.8f - (gamma - 0.5f) + 0.5f;
+    gamma = VID_GammaFromBrightness(gamma);
     Cvar_SetValue("vid_gamma", gamma);
 
     if (stricmp(vid_ref->string, "gl") == 0) {

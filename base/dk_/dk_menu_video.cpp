@@ -342,7 +342,8 @@ void CMenuSubVideo::Enter()
 
 
     brightness_slider.Init(VIDEO_SLIDER_LEFT, VIDEO_BRIGHTNESS_TOP, button_font, SLIDER_BACKGROUND_CHAR, SLIDER_TAB_CHAR);
-    brightness_slider.InitLinear(81, 0.5, 1.3);
+    // 50% to 200% in steps of 1% (it was 130% at most)
+    brightness_slider.InitLinear(151, 0.5, 2.0);
 
     gl_texture_slider.Init(VIDEO_SLIDER_LEFT, VIDEO_GL_TEXTURE_QUALITY_TOP, button_font, SLIDER_BACKGROUND_CHAR, SLIDER_TAB_CHAR);
     gl_texture_slider.InitLinear(4, 3, 0);
@@ -393,17 +394,13 @@ void CMenuSubVideo::Enter()
     DriverListHilight(-1);
 }
 
-//returns value in range of .5 to 1.3.  1.3 is brightest.  For some totally
-//fucked up reason however, the range that is stored in the actual cvar is inverted, so that
-//.5 is brightest.  We must invert the range when we read or write to the cvar.
+//returns value in range of .5 to 2.0.  2.0 is brightest.  The cvar is the gamma table's exponent, lower is
+//brighter: VID_BrightnessFromGamma (vid_dll.cpp) converts it, VID_SetGamma converts back.
 float GetCurrentBrightness() {
-    //move the range from 0.5->1.3 to 0.0->0.8
-    float zero_offset = vid_gamma->value - 0.5f;
-    //invert it.
-    float inverted = 0.8f - zero_offset;
-
-    //add back the offset
-    return inverted + 0.5f;
+    float brightness = VID_BrightnessFromGamma(vid_gamma->value);
+    if (brightness < 0.5f) brightness = 0.5f;
+    if (brightness > 2.0f) brightness = 2.0f;
+    return brightness;
 }
 
 void CMenuSubVideo::GetDriver() {
