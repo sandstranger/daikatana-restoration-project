@@ -58,7 +58,18 @@ field_t wisp_master_hook_fields[] =
 	{"Alpha_Level",	WISPMASTERHOOK(Alpha_Level),	F_FLOAT},
 	{"Model",		WISPMASTERHOOK(Model),			F_IGNORE},
 	{"NewGoal",		WISPMASTERHOOK(NewGoal),		F_VECTOR},
-	{"FireFlies",	WISPMASTERHOOK(FireFlies),		F_EDICT},
+	// an array: one entry for each element (a single entry converted the first element only, the others
+	// were written and read back as the addresses of the run that saved)
+	{"FireFlies0",	WISPMASTERHOOK(FireFlies[0]),	F_EDICT},
+	{"FireFlies1",	WISPMASTERHOOK(FireFlies[1]),	F_EDICT},
+	{"FireFlies2",	WISPMASTERHOOK(FireFlies[2]),	F_EDICT},
+	{"FireFlies3",	WISPMASTERHOOK(FireFlies[3]),	F_EDICT},
+	{"FireFlies4",	WISPMASTERHOOK(FireFlies[4]),	F_EDICT},
+	{"FireFlies5",	WISPMASTERHOOK(FireFlies[5]),	F_EDICT},
+	{"FireFlies6",	WISPMASTERHOOK(FireFlies[6]),	F_EDICT},
+	{"FireFlies7",	WISPMASTERHOOK(FireFlies[7]),	F_EDICT},
+	{"FireFlies8",	WISPMASTERHOOK(FireFlies[8]),	F_EDICT},
+	{"FireFlies9",	WISPMASTERHOOK(FireFlies[9]),	F_EDICT},
 
 	{NULL, 0, F_INT}
 };

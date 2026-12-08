@@ -1104,8 +1104,9 @@ void monster_cambot( userEntity_t *self )
 		gstate->InventoryAddItem (self, self->inventory, self->curWeapon);
 	}
 
-	// turn on the cambot light
-	self->curWeapon->use( self->curWeapon, self );
+	// turn on the cambot light (no light without the AI attributes, AIDATA.CSV: curWeapon was used through NULL)
+	if ( self->curWeapon )
+		self->curWeapon->use( self->curWeapon, self );
 	self->movetype			= MOVETYPE_HOVER;
     gstate->LinkEntity( self );
 

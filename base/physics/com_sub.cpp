@@ -4138,6 +4138,12 @@ void	com_FrameUpdate (userEntity_t *self)
 //		return;
 	}
 */
+	// no frame length (a weapon model loaded from a savegame, before an animation sets one): no frame to advance.
+	// next_frameTime / 0 was an infinite or NaN frame count converted to int (undefined: ARM gives 0, x86 INT_MIN, a
+	// frame far out of the model), and next_frameTime became NaN for good (inf * 0): the animation stopped for ever.
+	if (!(self->s.frameInfo.frameTime > 0.0f))
+		return;
+
 	// no frame changes if FRAME_STATIC is set
 	if (!(self->s.frameInfo.frameFlags & FRAME_STATIC))	//damnthee
 	{

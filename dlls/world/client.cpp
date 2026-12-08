@@ -236,6 +236,29 @@ void PlayClientSound(userEntity_t *self, char *soundfile)
 //	loads the client model
 //
 // ----------------------------------------------------------------------------
+// The model names the clients use, kept for the life of the DLL. modelName pointed to Client_InitClientModel's local
+// array: a dead stack frame when the savegame read it, its string (and length) different from one read to the next
+// - the save's stream desynchronized and the load called the wrong entity functions.
+static char *Client_PersistentModelName( const char *szName )
+{
+	static char	szNames[32][MAX_QPATH];
+	static int	nNames;
+	int			i;
+
+	for ( i = 0; i < nNames; i++ )
+	{
+		if ( !strcmp( szNames[i], szName ) )
+			return szNames[i];
+	}
+	if ( nNames < (int)( sizeof( szNames ) / sizeof( szNames[0] ) ) )
+	{
+		strncpy( szNames[nNames], szName, MAX_QPATH - 1 );
+		szNames[nNames][MAX_QPATH - 1] = '\0';
+		return szNames[nNames++];
+	}
+	return (char *)DEFAULT_CHARACTER_MODEL;
+}
+
 void Client_InitClientModel ( userEntity_t *self )
 {
 
@@ -276,7 +299,7 @@ void Client_InitClientModel ( userEntity_t *self )
 #endif
 
     self->s.modelindex = gstate->ModelIndex(m_name);
-	self->modelName = m_name;
+	self->modelName = Client_PersistentModelName( m_name );
 
     self->s.skinnum = CHARACTER_MODEL_SKINNUM; // special case to notify AddEntityPackets of character skin to be applied
     

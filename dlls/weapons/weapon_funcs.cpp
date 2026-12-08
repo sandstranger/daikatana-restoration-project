@@ -1648,6 +1648,11 @@ void winfoAnimate(weaponInfo_t* winfo, userEntity_t* ent, short anim, unsigned s
 
 		// now, ent is the weapon
 		ent = (userEntity_t*)ent->client->ps.weapon;
+
+		// no weapon model yet: a game just loaded, its weapon set up later (Client_Load), the player firing in
+		// between was a write through NULL
+		if (!ent)
+			return;
 	}
 
 	frameflags &= ~(FRAME_WEAPON | FRAME_NODELAY);

@@ -76,7 +76,18 @@ field_t firefly_master_hook_fields[] =
 	{"Model",		FIREFLYMASTERHOOK(Model),		F_INT},
 	{"Color",		FIREFLYMASTERHOOK(Color),		F_VECTOR},
 	{"Color2",		FIREFLYMASTERHOOK(Color2),		F_VECTOR},
-	{"FireFlies",	FIREFLYMASTERHOOK(FireFlies),	F_EDICT},
+	// an array: one entry for each element (a single entry converted the first element only, the others
+	// were written and read back as the addresses of the run that saved)
+	{"FireFlies0",	FIREFLYMASTERHOOK(FireFlies[0]),	F_EDICT},
+	{"FireFlies1",	FIREFLYMASTERHOOK(FireFlies[1]),	F_EDICT},
+	{"FireFlies2",	FIREFLYMASTERHOOK(FireFlies[2]),	F_EDICT},
+	{"FireFlies3",	FIREFLYMASTERHOOK(FireFlies[3]),	F_EDICT},
+	{"FireFlies4",	FIREFLYMASTERHOOK(FireFlies[4]),	F_EDICT},
+	{"FireFlies5",	FIREFLYMASTERHOOK(FireFlies[5]),	F_EDICT},
+	{"FireFlies6",	FIREFLYMASTERHOOK(FireFlies[6]),	F_EDICT},
+	{"FireFlies7",	FIREFLYMASTERHOOK(FireFlies[7]),	F_EDICT},
+	{"FireFlies8",	FIREFLYMASTERHOOK(FireFlies[8]),	F_EDICT},
+	{"FireFlies9",	FIREFLYMASTERHOOK(FireFlies[9]),	F_EDICT},
 	{NULL, 0, F_INT}
 };
 

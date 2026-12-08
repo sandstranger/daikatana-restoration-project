@@ -152,7 +152,9 @@ field_t player_hook_fields[] =
 //	{"legs",					PLAYERHOOK(legs),						F_EDICT},
 //	{"weapon",					PLAYERHOOK(weapon),						F_EDICT},
 //	{"pGoals",					PLAYERHOOK(pGoals),						F_RESTORE_AS_NULL},
-	{"pGoals",					PLAYERHOOK(pGoals),						F_INT},
+	// the goal stack (allocated again when NULL, AI_GetCurrentGoalStack): it was saved as an int, its address read
+	// back as a pointer (the monsters' and sidekicks' loads build a new hook, a rocket turret's used it)
+	{"pGoals",					PLAYERHOOK(pGoals),						F_RESTORE_AS_NULL},
 	{"pScriptGoals",			PLAYERHOOK(pScriptGoals),				F_RESTORE_AS_NULL},
 	{"turn_dir",				PLAYERHOOK(turn_dir),					F_BYTE},
 	{"ground_org",				PLAYERHOOK(ground_org),					F_VECTOR},
@@ -191,6 +193,13 @@ field_t player_hook_fields[] =
 	{"iPlayerClass",			PLAYERHOOK(iPlayerClass),				F_INT},
 	{"fLastHealthTick",			PLAYERHOOK(fLastHealthTick),			F_FLOAT},
 	{"szScriptName",			PLAYERHOOK(szScriptName),				F_LSTRING},
+	// objects of the run that saved (an animation transition table, respawn data, a frame sequence of the model, a
+	// script's "when used" command): not listed, their addresses were written and read back raw. NULL after a load,
+	// as the monsters' and sidekicks' loads (a new hook) had them anyway; every user checks for NULL.
+	{"pTransitions",			PLAYERHOOK(pTransitions),				F_RESTORE_AS_NULL},
+	{"pRespawnData",			PLAYERHOOK(pRespawnData),				F_RESTORE_AS_NULL},
+	{"pMovingAnimation",		PLAYERHOOK(pMovingAnimation),			F_RESTORE_AS_NULL},
+	{"pWhenUsedCommand",		PLAYERHOOK(pWhenUsedCommand),			F_RESTORE_AS_NULL},
 	{"pEntityToLookAt",			PLAYERHOOK(pEntityToLookAt),			F_EDICT},
 	{"fSoundOutDistance",		PLAYERHOOK(fSoundOutDistance),			F_FLOAT},
 	{"pWantItem",				PLAYERHOOK(pWantItem),					F_EDICT},

@@ -232,7 +232,8 @@ void SV_Multicast (CVector &origin, multicast_t to)
 			area2 = CM_LeafArea (leafnum);
 			if (!CM_AreasConnected (area1, area2))
 				continue;
-			if ( mask && (!(mask[cluster>>3] & (1<<(cluster&7)) ) ) )
+			// a client in no cluster (in solid, outside the map) gets it: mask[-1] was read, before the PVS/PHS row
+			if ( mask && cluster >= 0 && (!(mask[cluster>>3] & (1<<(cluster&7)) ) ) )
 				continue;
 		}
 		if (reliable)

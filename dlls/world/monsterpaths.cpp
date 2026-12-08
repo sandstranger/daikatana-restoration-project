@@ -23,9 +23,19 @@ DllExport	void	monster_path_corner (userEntity_t *self);
 #define MPATHHOOK(x) (int)offsetof(mpathHook_t,x)
 field_t mpath_hook_fields[] = 
 {
-	{"target",			MPATHHOOK(target),			F_LSTRING},
-	{"action",			MPATHHOOK(action),			F_LSTRING},
+	// an array: one entry for each element (a single entry converted the first element only, the others
+	// were written and read back as the addresses of the run that saved)
+	{"target0",	MPATHHOOK(target[0]),	F_LSTRING},
+	{"target1",	MPATHHOOK(target[1]),	F_LSTRING},
+	{"target2",	MPATHHOOK(target[2]),	F_LSTRING},
+	{"target3",	MPATHHOOK(target[3]),	F_LSTRING},
+	{"action0",	MPATHHOOK(action[0]),	F_LSTRING},
+	{"action1",	MPATHHOOK(action[1]),	F_LSTRING},
+	{"action2",	MPATHHOOK(action[2]),	F_LSTRING},
+	{"action3",	MPATHHOOK(action[3]),	F_LSTRING},
 	{"szScriptName",	MPATHHOOK(szScriptName),	F_LSTRING},
+	// (a string: its address was saved and read back raw)
+	{"pathtarget",		MPATHHOOK(pathtarget),		F_LSTRING},
 	{NULL, 0, F_INT}
 };
 

@@ -92,8 +92,10 @@ typedef	struct	laserHook_s
 #define	LASERHOOK(x) (int)offsetof(laserHook_t,x)
 field_t laser_hook_fields[] = 
 {
-	{"damage",	LASERHOOK(damage),			F_EDICT},
-	{"soundIndex",	LASERHOOK(soundIndex),	F_EDICT},
+	// ints, saved as they are: as F_EDICT the int was read as an entity pointer (8 bytes on 64 bit: both fields),
+	// turned into an entity index and back into a pointer on load - the laser's damage and sound lost
+	{"damage",	LASERHOOK(damage),			F_INT},
+	{"soundIndex",	LASERHOOK(soundIndex),	F_INT},
 	{NULL, 0, F_INT}
 };
 
@@ -900,7 +902,19 @@ void target_lightramp_think (userEntity_t *self)
 		return;
 	}
 
-	style[0] = 'a' + self->movedir[0] + (gstate->time - hook->timestamp) / 0.1 * self->movedir[2];
+	// from the ramp's first light level (movedir[0]) to its last (movedir[1]), kept between them: past the ramp's
+	// time (a level loaded from a savegame) the value left 'a'..'z' (-943), and a float to char conversion out of
+	// range is undefined (ARM saturates, x86 wraps: a different letter, the light string different)
+	{
+		float fLevel = self->movedir[0] + (gstate->time - hook->timestamp) / 0.1 * self->movedir[2];
+		const float fFirst = self->movedir[0] < self->movedir[1] ? self->movedir[0] : self->movedir[1];
+		const float fLast = self->movedir[0] < self->movedir[1] ? self->movedir[1] : self->movedir[0];
+		if (!(fLevel >= fFirst))
+			fLevel = fFirst;
+		if (fLevel > fLast)
+			fLevel = fLast;
+		style[0] = 'a' + (int)fLevel;
+	}
 	style[1] = 0;
 	gstate->ConfigString (CS_LIGHTS+lhook->style, style);
 

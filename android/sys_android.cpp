@@ -6,6 +6,11 @@
 #include <SDL3/SDL_main.h>
 #include <android/log.h>
 #include <atomic>
+#if defined(DK_HOST_BUILD) && defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#include <sanitizer/common_interface_defs.h>
+#endif
+#endif
 
 #include "qcommon.h"
 #include "client.h"
@@ -111,6 +116,12 @@ void Sys_Error(char *error, ...)
     va_end(argptr);
 
     __android_log_print(ANDROID_LOG_ERROR, DK_LOG_TAG, "Sys_Error: %s", text);
+#if defined(DK_HOST_BUILD) && defined(__has_feature)
+#if __has_feature(address_sanitizer)
+    // the host build's sanitizer runs: where the error came from
+    __sanitizer_print_stack_trace();
+#endif
+#endif
 
     CL_Shutdown();
     Qcommon_Shutdown();

@@ -4012,6 +4012,12 @@ void AI_LoadSidekick(FILE* f, struct edict_s* ent)
 	// SCG[2/6/00]: Allocate memory for the client
 	gclient_t* client = (gclient_t*)gstate->X_Malloc(sizeof(gclient_t), MEM_TAG_TEMP);
 	com->AI_LoadHook(f, client, sizeof(gclient_s));
+	// the client block is read raw: its pointers are those of the run that saved (the weapon entity, the player's
+	// sidekick data): none of them is valid here
+	client->ps.weapon = NULL;
+	client->pers.pPersSuperfly = NULL;
+	client->pers.pPersMikiko = NULL;
+	client->pers.pInventory = NULL;
 
 	ent->s.origin.z += 8;
 

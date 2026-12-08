@@ -311,7 +311,8 @@ void NAVTEST_NodeVisited( userEntity_t *pEntity, int nNodeIndex )
 // ----------------------------------------------------------------------------
 void NAVTEST_Start( userEntity_t *self, const char *szAIClassName )
 {
-	char szClassName[32];
+	// static: the monster's className points to it (a local array was a dead stack frame once this returned)
+	static char szClassName[32];
 	if ( szAIClassName == NULL )
 	{
 		strcpy( szClassName, "monster_bot" );

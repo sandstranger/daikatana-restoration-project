@@ -517,6 +517,14 @@ void ParseWeaponData( userEntity_t *pEnt, client_persistant_t *pPersistant, user
 			count = pAmmo->count;
 	}
 
+	// a weapon with no slot (display_order -1) has no flag and no ammo count of its own: 1 << -1 was undefined (ARM
+	// gives 0, x86 1 << 31) and nAmmo[-1] the field before the array, written over
+	if ( pWeapon->winfo->display_order < 0 ||
+		 pWeapon->winfo->display_order >= (int)( sizeof( pPersistant->nAmmo ) / sizeof( pPersistant->nAmmo[0] ) ) )
+	{
+		return;
+	}
+
 	// SCG[11/13/99]: Set the weapon flag based on pWeapon->winfo->display_order
 	nWeaponFlags = (1 << pWeapon->winfo->display_order);
 
@@ -653,8 +661,11 @@ void SavePersistantInventory( userEntity_t *pEnt )
 		if( pInv->flags & ITF_AMMO )
 		{
 			ammo_t *ammo = (ammo_t *)pInv;
-			if (!pPersistant->nAmmo[ammo->winfo->display_order])
-				pPersistant->nAmmo[ammo->winfo->display_order] = ammo->count;
+			const int slot = ammo->winfo ? ammo->winfo->display_order : -1;
+			// (the ammo of a weapon with no slot, display_order -1: nAmmo[-1] was written)
+			if ( slot >= 0 && slot < (int)( sizeof( pPersistant->nAmmo ) / sizeof( pPersistant->nAmmo[0] ) ) &&
+				 !pPersistant->nAmmo[slot] )
+				pPersistant->nAmmo[slot] = ammo->count;
 		}
 		pInv = P_InventoryNextItem( pEnt->inventory );
 	}

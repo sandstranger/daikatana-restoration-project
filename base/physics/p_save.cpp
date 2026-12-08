@@ -282,7 +282,10 @@ field_t fields[] = {
 	{"velocity_cap",			FOFS(velocity_cap),				F_FLOAT},
 	{"percent_submerged",		FOFS(percent_submerged),		F_FLOAT},
 	{"submerged_func",			FOFS(submerged_func),			F_FUNC},
-	{"groundSurface",			FOFS(groundSurface),			F_INT},
+	// a pointer into the map's collision data: it was saved as an int (the pointer's bytes) and read back as a
+	// pointer - into the map freed by the load, or anywhere from another run: a crash at the first footstep. NULL
+	// until the entity touches ground again (every user checks it).
+	{"groundSurface",			FOFS(groundSurface),			F_RESTORE_AS_NULL},
 	{"pMapAnimationToSequence",	FOFS(pMapAnimationToSequence),	F_RESTORE_AS_NULL},
 	{"winfo",					FOFS(winfo),					F_RESTORE_AS_NULL},
 	{"oldWinfo",				FOFS(oldWinfo),					F_RESTORE_AS_NULL},
@@ -351,6 +354,10 @@ field_t		levelfields[] =
 	{"", LLOFS(sight_entity), F_EDICT},
 	{"", LLOFS(sound_entity), F_EDICT},
 	{"", LLOFS(sound2_entity), F_EDICT},
+	// entity pointers of the run that saved, not listed (written and read back raw): current_entity is set again
+	// before any use each frame, body_que is not used; NULL rather than an address of another run
+	{"", LLOFS(current_entity), F_RESTORE_AS_NULL},
+	{"", LLOFS(body_que), F_RESTORE_AS_NULL},
 
 	{NULL, 0, F_INT}
 };
@@ -810,6 +817,14 @@ void ReadClient (FILE *f, gclient_t *client)
 	{
 		ReadField (f, field, (byte *)client);
 	}
+
+	// The pointers the block above brought back as they were written: the sidekicks' persistent data is read below
+	// when it was saved, it kept the address of the saving run when it was not (a sidekick's data checked against
+	// NULL at the next level change, then read through); the weapon entity is set up again (Client_Load).
+	client->pers.pPersSuperfly = NULL;
+	client->pers.pPersMikiko = NULL;
+	client->pers.pInventory = NULL;
+	client->ps.weapon = NULL;
 
 	// SCG[3/15/00]: Load superfly persistant info
 	int nSize;

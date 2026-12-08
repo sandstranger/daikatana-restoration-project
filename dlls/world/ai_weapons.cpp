@@ -89,9 +89,30 @@ field_t wyndrax_hook_fields[] =
 {
 	{"killtime",		WYNDRAXHOOK(killtime),			F_FLOAT},
 	{"lightningCount",	WYNDRAXHOOK(lightningCount),	F_SHORT},
-	{"lightningList",	WYNDRAXHOOK(lightningList),		F_EDICT},
+	// an array: one entry for each element (a single entry converted the first element only, the others
+	// were written and read back as the addresses of the run that saved)
+	{"lightningList0",	WYNDRAXHOOK(lightningList[0]),	F_EDICT},
+	{"lightningList1",	WYNDRAXHOOK(lightningList[1]),	F_EDICT},
+	{"lightningList2",	WYNDRAXHOOK(lightningList[2]),	F_EDICT},
+	{"lightningList3",	WYNDRAXHOOK(lightningList[3]),	F_EDICT},
+	{"lightningList4",	WYNDRAXHOOK(lightningList[4]),	F_EDICT},
+	{"lightningList5",	WYNDRAXHOOK(lightningList[5]),	F_EDICT},
+	{"lightningList6",	WYNDRAXHOOK(lightningList[6]),	F_EDICT},
+	{"lightningList7",	WYNDRAXHOOK(lightningList[7]),	F_EDICT},
+	{"lightningList8",	WYNDRAXHOOK(lightningList[8]),	F_EDICT},
+	{"lightningList9",	WYNDRAXHOOK(lightningList[9]),	F_EDICT},
+	{"lightningList10",	WYNDRAXHOOK(lightningList[10]),	F_EDICT},
+	{"lightningList11",	WYNDRAXHOOK(lightningList[11]),	F_EDICT},
+	{"lightningList12",	WYNDRAXHOOK(lightningList[12]),	F_EDICT},
+	{"lightningList13",	WYNDRAXHOOK(lightningList[13]),	F_EDICT},
+	{"lightningList14",	WYNDRAXHOOK(lightningList[14]),	F_EDICT},
+	{"lightningList15",	WYNDRAXHOOK(lightningList[15]),	F_EDICT},
+	{"lightningList16",	WYNDRAXHOOK(lightningList[16]),	F_EDICT},
+	{"lightningList17",	WYNDRAXHOOK(lightningList[17]),	F_EDICT},
+	{"lightningList18",	WYNDRAXHOOK(lightningList[18]),	F_EDICT},
+	{"lightningList19",	WYNDRAXHOOK(lightningList[19]),	F_EDICT},
 	{"dummyCount",		WYNDRAXHOOK(dummyCount),		F_SHORT},
-	{"dummyList",		WYNDRAXHOOK(dummyList),			F_EDICT},
+
 	{"forward",			WYNDRAXHOOK(forward),			F_VECTOR},
 	{"up",				WYNDRAXHOOK(up),				F_VECTOR},
 	{"sinofs",			WYNDRAXHOOK(sinofs),			F_SHORT},
@@ -511,7 +532,9 @@ userEntity_t * spawnZapFlare(userEntity_t *self, CVector *Origin, float life, fl
 	hook=(lightningHook_t *)Flare->userHook;
 	
 	// SCG[11/24/99]: Save game stuff
-	Flare->save = lightning_hook_save; 
+	// (not saved: an effect of a fraction of a second whose hook points into another entity's hook, the wisp's)
+	Flare->flags |= FL_NOSAVE;
+	Flare->save = lightning_hook_save;
 	Flare->load = lightning_hook_load;
     
 	hook->killtime			=gstate->time+life;
@@ -4040,6 +4063,8 @@ void lightning_attack( userInventory_s *ptr, userEntity_t *self )
     hook=(wyndraxHook_t *)Zap->userHook;
 
 	// SCG[11/24/99]: Save game stuff
+	// (not saved: a wisp lives half a second, its lightning bolts point at entities kept inside its hook)
+	Zap->flags |= FL_NOSAVE;
 	Zap->save = wyndrax_hook_save;
 	Zap->load = wyndrax_hook_load;
 
@@ -5563,6 +5588,8 @@ userEntity_t *spawnLightning(userEntity_t *owner,userEntity_t *src, userEntity_t
 	bolt->userHook = gstate->X_Malloc(sizeof(lightningHook_t),MEM_TAG_HOOK);
 
 	// SCG[11/24/99]: Save game stuff
+	// (not saved: its curWeapon is the wisp's hook, its dst one of the entities inside it)
+	bolt->flags |= FL_NOSAVE;
 	bolt->save = lightning_hook_save;
 	bolt->load = lightning_hook_load;
 	
@@ -6090,6 +6117,8 @@ userEntity_t *spawnZap(userEntity_t *owner,CVector src, userEntity_t *dst, CVect
 	bolt->userHook = gstate->X_Malloc(sizeof(lightningHook_t),MEM_TAG_HOOK);
 
 	// SCG[11/24/99]: Save game stuff
+	// (not saved: its curWeapon is the wisp's hook, its dst one of the entities inside it)
+	bolt->flags |= FL_NOSAVE;
 	bolt->save = lightning_hook_save;
 	bolt->load = lightning_hook_load;
 
@@ -6288,6 +6317,8 @@ void WyndraxZap_Attack(userInventory_s *ptr, userEntity_t *self )
 	Zap->userHook = gstate->X_Malloc(sizeof(wyndraxHook_t),MEM_TAG_HOOK);
 
 	// SCG[11/24/99]: Save game stuff
+	// (not saved: a wisp lives half a second, its lightning bolts point at entities kept inside its hook)
+	Zap->flags |= FL_NOSAVE;
 	Zap->save = wyndrax_hook_save;
 	Zap->load = wyndrax_hook_load;
 
