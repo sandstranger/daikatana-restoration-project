@@ -17,6 +17,39 @@
 // app/src/main/jni/AndroidGraphicsLayer: ANGLE's program cache on disk, Swappy frame pacing
 #include "AngleShaderCache.h"
 #include "SwappyController.h"
+
+/* The surface changing size (split screen, a resolution set while the game runs, the display's cutout): an SDL
+ * event watch keeps the new size, the next frame takes it (RImp_BeginFrame). The watch runs on whatever thread
+ * SDL raises the event on. */
+static int g_androidPendingWidth;
+static int g_androidPendingHeight;
+
+static bool SDLCALL RImp_AndroidResizeWatch(void *userdata, SDL_Event *event)
+{
+    (void)userdata;
+    if (event->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED && glw_state.window != NULL &&
+        event->window.windowID == SDL_GetWindowID(glw_state.window) &&
+        event->window.data1 > 0 && event->window.data2 > 0)
+    {
+        __atomic_store_n(&g_androidPendingWidth, event->window.data1, __ATOMIC_RELAXED);
+        __atomic_store_n(&g_androidPendingHeight, event->window.data2, __ATOMIC_RELEASE);
+    }
+    return true;
+}
+
+static void RImp_AndroidApplyResize(void)
+{
+    const int height = __atomic_exchange_n(&g_androidPendingHeight, 0, __ATOMIC_ACQUIRE);
+    const int width = __atomic_load_n(&g_androidPendingWidth, __ATOMIC_RELAXED);
+    if (height <= 0 || width <= 0 || ((int)vid.width == width && (int)vid.height == height))
+        return;
+
+    ri.Con_Printf(PRINT_ALL, "...Android surface resized to %dx%d\n", width, height);
+    vid.width = width;
+    vid.height = height;
+    // the game's size of the screen (its 2D layout, the 3D view); the bloom targets follow vid by themselves
+    ri.Vid_NewWindow(width, height);
+}
 #endif
 
 qboolean QGL_Init(const char* dllname);
@@ -378,6 +411,9 @@ int RImp_SetMode(int* pwidth, int* pheight, int mode, qboolean fullscreen)
 */
 void RImp_Shutdown(void)
 {
+#ifdef __ANDROID__
+    SDL_RemoveEventWatch(RImp_AndroidResizeWatch, NULL);
+#endif
 #ifdef _WIN32
     wglGetProcAddressProc = NULL;
     wglSwapIntervalEXTProc = NULL;
@@ -645,6 +681,11 @@ qboolean RImp_Init(void* unused_hinstance, void* unused_wndproc)
     if (gl_swapinterval != NULL && !gl_state.stereo_enabled)
         RImp_SetSwapInterval((int)gl_swapinterval->value);
 
+#ifdef __ANDROID__
+    __atomic_store_n(&g_androidPendingHeight, 0, __ATOMIC_RELAXED);
+    SDL_AddEventWatch(RImp_AndroidResizeWatch, NULL);
+#endif
+
     return true;
 }
 
@@ -689,6 +730,10 @@ qboolean RImp_InitGL(void)
 */
 void RImp_BeginFrame(float camera_separation)
 {
+#ifdef __ANDROID__
+    RImp_AndroidApplyResize();
+#endif
+
     if (gl_bitdepth->modified)
     {
         gl_bitdepth->modified = false;

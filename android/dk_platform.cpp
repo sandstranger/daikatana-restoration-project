@@ -27,6 +27,7 @@
  * Settings from the launcher (JNA, set before SDL_main runs; read by the game and the renderer)
  * ------------------------------------------------------------------------------------------------------------- */
 static std::atomic<int> g_useGLES2{0};
+static std::atomic<int> g_onScreenControlsEnabled{0};
 static std::mutex &g_settingsMutex = *new std::mutex;     // never destroyed: read by threads still running at exit()
 static std::string &g_gameDataPath = *new std::string;
 static std::string &g_controllerDBPath = *new std::string;
@@ -41,6 +42,16 @@ DK_PLATFORM_API void setUseGLES2_0State(const int useGLES2_0) {
 DK_PLATFORM_API void setPathToSDLControllerDB(const char *pathToSDLControllerDB) {
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_controllerDBPath = pathToSDLControllerDB ? pathToSDLControllerDB : "";
+}
+
+// whether the launcher draws its on-screen controls: then the game reads only their virtual gamepad, otherwise
+// the real pads (base/client/in_sdl3.cpp)
+DK_PLATFORM_API void updateOnScreenControlsState(const int enabled) {
+    g_onScreenControlsEnabled.store(enabled != 0, std::memory_order_relaxed);
+}
+
+int DK_Android_OnScreenControlsEnabled(void) {
+    return g_onScreenControlsEnabled.load(std::memory_order_relaxed);
 }
 
 // the game's folder: the one holding "data" (and the Windows release's dlls folder, which is not used here)

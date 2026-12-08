@@ -90,6 +90,11 @@ static int joy_numbuttons;
 #define JOY_MAX_GAMEPADS 8
 static SDL_Gamepad *joy_gamepads[JOY_MAX_GAMEPADS];
 static int joy_gamepad_count;
+/* Devices SDL has no gamepad mapping for (gamecontrollerdb.txt can give them one): read as raw joysticks, their
+ * buttons by hardware index in the order of joy_buttons, hat 0 as the d-pad, axes 0/1 the left stick and 2/3 the
+ * right one. The names will not match the labels on the device: without a mapping nothing knows them. */
+static SDL_Joystick *joy_raw[JOY_MAX_GAMEPADS];
+static int joy_raw_count;
 
 static SDL_Window *g_sdl_window;
 static bool g_sdl_initialized;
@@ -468,20 +473,25 @@ void IN_MLookUp(void)
         IN_CenterView();
 }
 
+static int IN_GamepadDeviceCount(void)
+{
+    return joy_gamepad_count + joy_raw_count;
+}
+
 static void IN_ResetGamepadState(void)
 {
     int i;
 
     joy_oldbuttonstate = 0;
     joy_oldpovstate = 0;
-    joy_avail = joy_gamepad_count > 0;
+    joy_avail = IN_GamepadDeviceCount() > 0;
     joy_haspov = joy_avail;
     joy_numbuttons = joy_avail ? JOY_MAPPED_BUTTONS : 0;
     for (i = 0; i < JOY_MAX_AXES; i++)
         joy_raw_values[i] = 32768;
 }
 
-// all of them (shutdown, in_joystick 0, the launcher's request to look again)
+// all of them (shutdown, in_joystick 0)
 static void IN_CloseGamepad(void)
 {
     int i;
@@ -489,14 +499,15 @@ static void IN_CloseGamepad(void)
     IN_ReleaseGamepadKeys();
     for (i = 0; i < joy_gamepad_count; i++)
         SDL_CloseGamepad(joy_gamepads[i]);
+    for (i = 0; i < joy_raw_count; i++)
+        SDL_CloseJoystick(joy_raw[i]);
     joy_gamepad_count = 0;
+    joy_raw_count = 0;
     IN_ResetGamepadState();
 }
 
-static bool IN_OpenGamepadByID(SDL_JoystickID instance_id)
+static bool IN_GamepadDeviceOpen(SDL_JoystickID instance_id)
 {
-    SDL_Gamepad *gamepad;
-    const char *name;
     int i;
 
     for (i = 0; i < joy_gamepad_count; i++)
@@ -504,24 +515,64 @@ static bool IN_OpenGamepadByID(SDL_JoystickID instance_id)
         if (SDL_GetGamepadID(joy_gamepads[i]) == instance_id)
             return true;
     }
-    if (joy_gamepad_count >= JOY_MAX_GAMEPADS)
+    for (i = 0; i < joy_raw_count; i++)
+    {
+        if (SDL_GetJoystickID(joy_raw[i]) == instance_id)
+            return true;
+    }
+    return false;
+}
+
+#ifdef __ANDROID__
+/* With the launcher's on-screen controls on, only its virtual gamepad (the on-screen sticks) is read; with them
+ * hidden, the real pads (as DOOM64-EX-Plus-Enhanced does). */
+static bool IN_GamepadAllowed(SDL_JoystickID instance_id)
+{
+    return !DK_Android_OnScreenControlsEnabled() || SDL_IsJoystickVirtual(instance_id);
+}
+#endif
+
+// a gamepad SDL has a mapping for, or a raw joystick when it has none
+static bool IN_OpenGamepadByID(SDL_JoystickID instance_id)
+{
+    const char *name = NULL;
+
+    if (IN_GamepadDeviceOpen(instance_id))
+        return true;
+#ifdef __ANDROID__
+    if (!IN_GamepadAllowed(instance_id))
+        return false;
+#endif
+    if (IN_GamepadDeviceCount() >= JOY_MAX_GAMEPADS)
         return false;
 
-    gamepad = SDL_OpenGamepad(instance_id);
-    if (gamepad == NULL)
-        return false;
+    if (SDL_IsGamepad(instance_id))
+    {
+        SDL_Gamepad *gamepad = SDL_OpenGamepad(instance_id);
+        if (gamepad == NULL)
+            return false;
+        joy_gamepads[joy_gamepad_count++] = gamepad;
+        name = SDL_GetGamepadName(gamepad);
+    }
+    else
+    {
+        SDL_Joystick *joystick = SDL_OpenJoystick(instance_id);
+        if (joystick == NULL)
+            return false;
+        joy_raw[joy_raw_count++] = joystick;
+        name = SDL_GetJoystickName(joystick);
+    }
 
-    joy_gamepads[joy_gamepad_count++] = gamepad;
-    if (joy_gamepad_count == 1)
+    if (IN_GamepadDeviceCount() == 1)
     {
         IN_ResetGamepadState();
         joy_advancedinit = false;
     }
 
-    name = SDL_GetGamepadName(gamepad);
     if (name != NULL)
     {
-        Com_Printf("\nSDL3 gamepad detected: %s\n\n", name);
+        Com_Printf("\nSDL3 gamepad detected: %s%s\n\n", name,
+                   SDL_IsGamepad(instance_id) ? "" : " (no mapping, raw joystick)");
         if (joy_name != NULL && strcmp(joy_name->string, "joystick") == 0)
             Cvar_Set("joy_name", name);
     }
@@ -529,24 +580,37 @@ static bool IN_OpenGamepadByID(SDL_JoystickID instance_id)
     return true;
 }
 
-// every gamepad SDL knows of; true when there is one
+// every device SDL knows of (a gamepad is a joystick too); true when one is open
 static bool IN_OpenFirstGamepad(void)
 {
     SDL_JoystickID *ids;
     int count;
     int i;
 
-    ids = SDL_GetGamepads(&count);
+    ids = SDL_GetJoysticks(&count);
     if (ids != NULL)
     {
         for (i = 0; i < count; i++)
             IN_OpenGamepadByID(ids[i]);
         SDL_free(ids);
     }
-    return joy_gamepad_count > 0;
+    return IN_GamepadDeviceCount() > 0;
 }
 
-// the axis of the gamepad pushed the furthest that way, -32768..32767
+// a raw joystick's axis for a gamepad axis: the sticks only
+static int IN_RawJoystickAxis(SDL_GamepadAxis axis)
+{
+    switch (axis)
+    {
+    case SDL_GAMEPAD_AXIS_LEFTX:  return 0;
+    case SDL_GAMEPAD_AXIS_LEFTY:  return 1;
+    case SDL_GAMEPAD_AXIS_RIGHTX: return 2;
+    case SDL_GAMEPAD_AXIS_RIGHTY: return 3;
+    default:                      return -1;
+    }
+}
+
+// the axis of the device pushed the furthest that way, -32768..32767
 static Sint16 IN_GamepadAxisRaw(SDL_GamepadAxis axis)
 {
     Sint16 result = 0;
@@ -558,7 +622,43 @@ static Sint16 IN_GamepadAxisRaw(SDL_GamepadAxis axis)
         if (abs((int)value) > abs((int)result))
             result = value;
     }
+
+    const int rawAxis = IN_RawJoystickAxis(axis);
+    for (i = 0; rawAxis >= 0 && i < joy_raw_count; i++)
+    {
+        if (rawAxis >= SDL_GetNumJoystickAxes(joy_raw[i]))
+            continue;
+        const Sint16 value = SDL_GetJoystickAxis(joy_raw[i], rawAxis);
+        if (abs((int)value) > abs((int)result))
+            result = value;
+    }
     return result;
+}
+
+static bool IN_RawJoystickButtonDown(SDL_Joystick *joystick, SDL_GamepadButton button)
+{
+    Uint8 hatMask = 0;
+    int index;
+
+    switch (button)
+    {
+    case SDL_GAMEPAD_BUTTON_DPAD_UP:    hatMask = SDL_HAT_UP; break;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: hatMask = SDL_HAT_RIGHT; break;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN:  hatMask = SDL_HAT_DOWN; break;
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT:  hatMask = SDL_HAT_LEFT; break;
+    default: break;
+    }
+    if (hatMask)
+        return SDL_GetNumJoystickHats(joystick) > 0 && (SDL_GetJoystickHat(joystick, 0) & hatMask) != 0;
+
+    // the hardware button with the index of this button in joy_buttons
+    for (index = 0; index < JOY_MAPPED_BUTTONS; index++)
+    {
+        if (joy_buttons[index] == button)
+            break;
+    }
+    return index < JOY_MAPPED_BUTTONS && index < SDL_GetNumJoystickButtons(joystick) &&
+           SDL_GetJoystickButton(joystick, index);
 }
 
 static bool IN_GamepadButtonDown(SDL_GamepadButton button)
@@ -570,12 +670,17 @@ static bool IN_GamepadButtonDown(SDL_GamepadButton button)
         if (SDL_GetGamepadButton(joy_gamepads[i], button))
             return true;
     }
+    for (i = 0; i < joy_raw_count; i++)
+    {
+        if (IN_RawJoystickButtonDown(joy_raw[i], button))
+            return true;
+    }
     return false;
 }
 
 static void IN_UpdateGamepadAxes(void)
 {
-    if (!joy_gamepad_count)
+    if (!IN_GamepadDeviceCount())
         return;
 
     joy_raw_values[JOY_AXIS_X] = (uint32_t)((int)IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_LEFTX) + 32768);
@@ -603,8 +708,17 @@ static void IN_HandleGamepadRemoved(SDL_JoystickID instance_id)
         joy_gamepads[joy_gamepad_count] = NULL;
         break;
     }
-    // keys held through the pad that went away come up; the others press again on the next poll
-    if (joy_gamepad_count == 0)
+    for (i = 0; i < joy_raw_count; i++)
+    {
+        if (SDL_GetJoystickID(joy_raw[i]) != instance_id)
+            continue;
+        SDL_CloseJoystick(joy_raw[i]);
+        joy_raw[i] = joy_raw[--joy_raw_count];
+        joy_raw[joy_raw_count] = NULL;
+        break;
+    }
+    // keys held through the device that went away come up; the others press again on the next poll
+    if (IN_GamepadDeviceCount() == 0)
         IN_CloseGamepad();
     else
         IN_ReleaseGamepadKeys();
@@ -682,6 +796,7 @@ static void IN_PumpEventsInternal(void)
             }
             break;
 
+#ifndef __ANDROID__
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             IN_Activate(false);
             AppActivate(false, false);
@@ -691,14 +806,39 @@ static void IN_PumpEventsInternal(void)
             IN_Activate(true);
             AppActivate(true, false);
             break;
+#else
+        /* Android: the activity going to the background and coming back (the window keeps its focus under the
+           launcher's keyboard and dialogs). The game thread is held by SDL while the app is in the background;
+           the sound is paused by the audio engine's own event watch (android/dk_mixer.cpp). */
+        case SDL_EVENT_WILL_ENTER_BACKGROUND:
+            IN_ReleaseGamepadKeys();
+            IN_Activate(false);
+            AppActivate(false, true);
+            break;
+
+        case SDL_EVENT_DID_ENTER_FOREGROUND:
+            IN_Activate(true);
+            AppActivate(true, false);
+            break;
+#endif
 
         case SDL_EVENT_GAMEPAD_ADDED:
             if (in_joystick != NULL && in_joystick->value)
                 IN_OpenGamepadByID(event.gdevice.which);
             break;
 
+        case SDL_EVENT_JOYSTICK_ADDED:
+            // a device with a mapping also raises SDL_EVENT_GAMEPAD_ADDED: taken here only without one
+            if (in_joystick != NULL && in_joystick->value && !SDL_IsGamepad(event.jdevice.which))
+                IN_OpenGamepadByID(event.jdevice.which);
+            break;
+
         case SDL_EVENT_GAMEPAD_REMOVED:
             IN_HandleGamepadRemoved(event.gdevice.which);
+            break;
+
+        case SDL_EVENT_JOYSTICK_REMOVED:
+            IN_HandleGamepadRemoved(event.jdevice.which);
             break;
 
         default:
@@ -1022,10 +1162,10 @@ void IN_Commands(void)
 #endif
     }
 
-    if (in_joystick->value && joy_gamepad_count == 0)
+    if (in_joystick->value && IN_GamepadDeviceCount() == 0)
         IN_OpenFirstGamepad();
 
-    if (!joy_avail || joy_gamepad_count == 0 || !in_joystick->value)
+    if (!joy_avail || IN_GamepadDeviceCount() == 0 || !in_joystick->value)
         return;
 
     const bool menu = IN_GamepadDrivesMenu();
@@ -1115,7 +1255,7 @@ static void IN_JoyMove(usercmd_t *cmd)
         joy_advancedinit = true;
     }
 
-    if (!joy_avail || joy_gamepad_count == 0 || !in_joystick->value)
+    if (!joy_avail || IN_GamepadDeviceCount() == 0 || !in_joystick->value)
         return;
 
     // the cinematic/menu states read the gamepad as keys (IN_Commands)
@@ -1246,6 +1386,22 @@ void IN_Init(void)
     Cmd_AddCommand("-mlook", IN_MLookUp);
     Cmd_AddCommand("joy_advancedupdate", Joy_AdvancedUpdate_f);
 
+    /* Hints have to be set before the gamepad subsystem starts: the HIDAPI drivers SDL leaves off by default
+       (a PS3 pad is named but moves nothing without its driver), and no TV remote taken for a joystick. */
+    SDL_SetHint(SDL_HINT_TV_REMOTE_AS_JOYSTICK, "0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_GAMEINPUT, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS3, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_WII, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_SWITCH, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_JOY_CONS, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_COMBINE_JOY_CONS, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE, "1");
+
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
     {
         Com_Printf("SDL3 input init failed: %s\n", SDL_GetError());
@@ -1257,12 +1413,12 @@ void IN_Init(void)
     // the launcher's gamecontrollerdb.txt: mappings for pads Android reports without a layout SDL knows
     {
         const char *controllerDB = DK_Android_GetControllerDBPath();
-        if (controllerDB && controllerDB[0])
-        {
-            const int added = SDL_AddGamepadMappingsFromFile(controllerDB);
-            if (added >= 0)
-                Com_DPrintf("SDL3 input: %d gamepad mappings from %s\n", added, controllerDB);
-        }
+        const int added = (controllerDB && controllerDB[0]) ? SDL_AddGamepadMappingsFromFile(controllerDB) : -1;
+        if (added < 0)
+            Com_Printf("SDL3 input: couldn't load the gamepad mappings %s: %s\n",
+                       controllerDB ? controllerDB : "", SDL_GetError());
+        else
+            Com_Printf("SDL3 input: %d gamepad mappings from %s\n", added, controllerDB);
     }
 #endif
 

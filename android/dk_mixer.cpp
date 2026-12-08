@@ -368,6 +368,26 @@ bool MIX_GetAudioFormat(MIX_Audio *audio, SDL_AudioSpec *spec)
 /* ---------------------------------------------------------------------------------------------------------------
  * The mixer
  * ------------------------------------------------------------------------------------------------------------- */
+
+// The sound stops while the activity is in the background and goes on when it is back (an SDL event watch: run
+// on the java side's thread when the events happen; pausing the device stream is safe from there).
+static bool SDLCALL MixerLifecycleWatch(void *userdata, SDL_Event *event)
+{
+    auto *mixer = (MIX_Mixer *)userdata;
+    switch (event->type)
+    {
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        SDL_PauseAudioStreamDevice(mixer->stream);
+        break;
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        SDL_ResumeAudioStreamDevice(mixer->stream);
+        break;
+    default:
+        break;
+    }
+    return true;
+}
+
 MIX_Mixer *MIX_CreateMixerDevice(SDL_AudioDeviceID devid, const SDL_AudioSpec *spec)
 {
     auto *mixer = new MIX_Mixer;
@@ -387,6 +407,7 @@ MIX_Mixer *MIX_CreateMixerDevice(SDL_AudioDeviceID devid, const SDL_AudioSpec *s
         return nullptr;
     }
     SDL_ResumeAudioStreamDevice(mixer->stream);
+    SDL_AddEventWatch(MixerLifecycleWatch, mixer);
     return mixer;
 }
 
@@ -403,6 +424,7 @@ void MIX_DestroyMixer(MIX_Mixer *mixer)
 {
     if (!mixer)
         return;
+    SDL_RemoveEventWatch(MixerLifecycleWatch, mixer);
     // no callback runs after this
     SDL_DestroyAudioStream(mixer->stream);
     for (MIX_Track *track : mixer->tracks)

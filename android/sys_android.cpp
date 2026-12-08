@@ -40,6 +40,7 @@ every frame and only read on the java side's thread.
 */
 static std::atomic<int> g_showScreenControls{0};
 static std::atomic<int> g_invokeMouseButtonsEvents{1};
+static std::atomic<int> g_mouseCursorCanBeDrawn{0};
 
 static void Sys_UpdateLauncherQueries(void)
 {
@@ -47,6 +48,8 @@ static void Sys_UpdateLauncherQueries(void)
     g_showScreenControls.store(inGame ? 1 : 0, std::memory_order_relaxed);
     // the menus are driven by the mouse: the launcher turns taps into clicks there
     g_invokeMouseButtonsEvents.store(inGame ? 0 : 1, std::memory_order_relaxed);
+    // the launcher's own cursor (its "show mouse cursor" option) over the menus, which the mouse drives
+    g_mouseCursorCanBeDrawn.store(cls.key_dest == key_menu ? 1 : 0, std::memory_order_relaxed);
 }
 
 // The answers are ints: JNA reads a java 'boolean' result as a 32 bit int, of a C 'bool' only the low byte is
@@ -62,6 +65,12 @@ __attribute__((used)) __attribute__((visibility("default")))
 int needToInvokeMouseButtonsEvents(void)
 {
     return g_invokeMouseButtonsEvents.load(std::memory_order_relaxed);
+}
+
+__attribute__((used)) __attribute__((visibility("default")))
+int MouseCursorCanBeDrawn(void)
+{
+    return g_mouseCursorCanBeDrawn.load(std::memory_order_relaxed);
 }
 
 // SDL3 re-reads its game controller list itself when one is connected
@@ -305,6 +314,35 @@ void *Sys_GetGameAPI(void *parms)
 
 /*
 ==================
+The activity's lifecycle (an SDL event watch: called on the java side's thread as the events happen)
+
+While the app is in the background SDL holds the game thread in its event pump. The frame that was running then
+would take the whole time away as its frame time on return, and the server would run its game frames back to
+back to catch up with it: the game is set to go on from where it stopped instead.
+==================
+*/
+static std::atomic<bool> g_resetFrameClock{false};
+
+static bool SDLCALL Sys_AndroidLifecycleWatch(void *userdata, SDL_Event *event)
+{
+    (void)userdata;
+    switch (event->type)
+    {
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        __android_log_write(ANDROID_LOG_INFO, DK_LOG_TAG, "entering the background");
+        break;
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        g_resetFrameClock.store(true, std::memory_order_release);
+        __android_log_write(ANDROID_LOG_INFO, DK_LOG_TAG, "back in the foreground");
+        break;
+    default:
+        break;
+    }
+    return true;
+}
+
+/*
+==================
 SDL_main
 ==================
 */
@@ -326,11 +364,17 @@ extern "C" int SDL_main(int sdl_argc, char *sdl_argv[])
             argv[argc++] = sdl_argv[i];
     }
 
+    SDL_AddEventWatch(Sys_AndroidLifecycleWatch, NULL);
+
     Qcommon_Init(argc, argv);
     oldtime = Sys_Milliseconds();
 
     while (1)
     {
+        // back from the background: the time away is not game time
+        if (g_resetFrameClock.exchange(false, std::memory_order_acquire))
+            oldtime = Sys_Milliseconds() - 1;
+
         // WinMain waited in a loop until a millisecond went by: sleep through it instead
         do
         {
