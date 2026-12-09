@@ -219,6 +219,8 @@ static int IN_GamepadMenuKey(int slot)
     }
 }
 
+static void IN_GamepadMenuCursor(unsigned now);
+
 static bool IN_GamepadDrivesMenu(void)
 {
     return cls.key_dest == key_menu || cls.key_dest == key_console;
@@ -1325,6 +1327,8 @@ void IN_Commands(void)
             joy_repeat_time[slot] = now;
         }
     }
+
+    IN_GamepadMenuCursor(now);
 }
 
 // a stick axis past the dead zone, rescaled to 0..1 from there
@@ -1338,6 +1342,47 @@ static float IN_GamepadStick(SDL_GamepadAxis axis)
         return 0.0f;
     const float scaled = (magnitude - deadzone) / (1.0f - deadzone);
     return value < 0.0f ? -scaled : scaled;
+}
+
+/* The right stick moves the DKM menus' cursor like a mouse (the left stick and the d-pad step from control to
+ * control, A clicks where the cursor is: CMenuMain::NavKey). Squared, so it is fine near the middle; at full tilt
+ * about 1.2 window heights a second. */
+#define JOY_MENU_CURSOR_SPEED 1.2f
+
+static void IN_GamepadMenuCursor(unsigned now)
+{
+    static unsigned last_time;
+    static float carry_x;
+    static float carry_y;
+    const unsigned elapsed = last_time ? now - last_time : 0;
+
+    last_time = now;
+    if (cls.key_dest != key_menu || !DKM_InMenu() || elapsed == 0 || elapsed > 100)
+    {
+        // not in a menu, its first frame, or after a pause: no jump from the time away
+        carry_x = carry_y = 0.0f;
+        return;
+    }
+
+    float x = IN_GamepadStick(SDL_GAMEPAD_AXIS_RIGHTX);
+    float y = IN_GamepadStick(SDL_GAMEPAD_AXIS_RIGHTY);
+    if (x == 0.0f && y == 0.0f)
+    {
+        carry_x = carry_y = 0.0f;
+        return;
+    }
+    x *= fabsf(x);
+    y *= fabsf(y);
+
+    const float pixels = JOY_MENU_CURSOR_SPEED * (float)viddef.height * (float)elapsed / 1000.0f;
+    const float fx = x * pixels + carry_x;
+    const float fy = y * pixels + carry_y;
+    const int mx = (int)fx;
+    const int my = (int)fy;
+    carry_x = fx - (float)mx;
+    carry_y = fy - (float)my;
+    if (mx != 0 || my != 0)
+        DKM_MouseMove(mx, my);
 }
 
 // left stick: move and strafe; right stick: turn and look up/down, finer near the middle
