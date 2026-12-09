@@ -420,6 +420,7 @@ void R_DrawMidTextures (void);
 void R_DrawFullbrightSurfaces(void);
 void R_RenderBrushPoly( msurface_t *pSurf );
 void R_SurfacesShutdown( void );
+float R_HUDScale(void);	// hud_scale, 1..HUD_SCALE_MAX: the inventory's and the boosts' icons (gl_inventory.cpp)
 void R_InitParticles();// SCG[6/18/99]: 
 void R_InitNoTexture();// SCG[6/18/99]: 
 

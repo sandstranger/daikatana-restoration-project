@@ -55,7 +55,11 @@ void GL_Boost_Icons_Display(void)
 
 	// left edge of screen, full height of screen
 	//             x  y       width      height
-	qglViewport (  0, 0, ICON_WIDTH, vid.height);
+	// at the HUD's scale (HUD Scale), as the skills beside them: a viewport ICON_WIDTH * scale wide holding the same
+	// ICON_WIDTH units across, vid.height / scale down
+	const float hud_scale = R_HUDScale();
+	const float units_high = vid.height / hud_scale;
+	qglViewport (  0, 0, (int)(ICON_WIDTH * hud_scale + 0.5f), vid.height);
 
 	qglMatrixMode(GL_PROJECTION);
 	qglPushMatrix ();
@@ -63,14 +67,14 @@ void GL_Boost_Icons_Display(void)
 
 	// match this with viewport
 	//       left       right      bottom  top
-	qglOrtho(   0, ICON_WIDTH, vid.height,   0, -9999, 9999);
+	qglOrtho(   0, ICON_WIDTH, units_high,   0, -9999, 9999);
 
 	qglMatrixMode(GL_MODELVIEW);
 	qglPushMatrix ();
 	qglLoadIdentity ();
 
 	sx = ICON_HALF_WIDTH;         // set x center at half viewport width
-	sy = vid.height - ICON_TOP;  	// start at TOP and work spacing DOWN
+	sy = (int)units_high - ICON_TOP;  	// start at TOP and work spacing DOWN
 
 	origin.x = sx;
 	origin.y = sy-16.0f;

@@ -61,7 +61,9 @@ void CL_Boost_Icons_Think(void)
 		statbar_font = re.LoadFont("statbar_font"); // load/check font
 
 	sx = BOOST_NAME_LEFT;    // x at left
-	sy = viddef.height - 260; // y at top of screen
+	// at the HUD's scale, as the icons beside the names (GL_Boost_Icons_Display)
+	const float scale = SCR_HUDUserScale();
+	sy = viddef.height - (int)(260 * scale); // y at top of screen
 
 	for (i = 0;i < MAX_ONSCREEN_ICONS;i++)
 	{
@@ -104,11 +106,12 @@ void CL_Boost_Icons_Think(void)
 				Com_sprintf(buffer,sizeof( buffer), "%s",tongue_statbar[T_SKILLS_POWER + i]);
 
 				// determine pixel width to center the string
-				sx = ICON_HALF_CENTER - (re.StringWidth(buffer, statbar_font, -1) >> 1);
+				sx = (int)((ICON_HALF_CENTER - (re.StringWidth(buffer, statbar_font, -1) >> 1)) * scale);
 
 //				len = strlen(buffer);
 
 				drawStruct.nFlags = DSFLAG_BLEND | DSFLAG_NO_N64FILTER;
+				SCR_TextScaleDraw(drawStruct, scale);
 				drawStruct.szString = buffer;
 				drawStruct.nXPos = sx;
 				drawStruct.nYPos = sy;
@@ -117,7 +120,7 @@ void CL_Boost_Icons_Think(void)
 			}
 		}
 
-		sy += 36;  // increase y spacing
+		sy += (int)(36 * scale);  // increase y spacing
 	}
 }
 

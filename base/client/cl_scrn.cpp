@@ -1201,7 +1201,9 @@ void SCR_DrawPause(void)
 
 	drawStruct.pImage = re.RegisterPic("pics/misc/pause.tga", &w, NULL, RESOURCE_GLOBAL);
 	drawStruct.nFlags = DSFLAG_PALETTE | DSFLAG_BLEND;
-	drawStruct.nXPos = (viddef.width - w) >> 1;
+	const float scale = SCR_TextScale(w);	// the HUD's, as the texts mid-screen
+	SCR_TextScaleDraw(drawStruct, scale);
+	drawStruct.nXPos = (viddef.width - (int)(w * scale)) >> 1;
 	drawStruct.nYPos = (viddef.height >> 2);
 	re.DrawPic(drawStruct);
 	// consolidation change: SCG 3-11-99

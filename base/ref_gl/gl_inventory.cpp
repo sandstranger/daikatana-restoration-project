@@ -35,7 +35,7 @@ extern	void R_DrawAliasIcon(entity_t* ent);
 #define ICON_WEAPON_YOFFSET  436
 #define ICON_WEAPON_HEIGHT		61
 
-static float InventoryHUDScale(void)
+float R_HUDScale(void)
 {
 	cvar_t* hud_scale_cvar;
 	float user_scale;
@@ -85,7 +85,7 @@ void	inventory_DrawIcons(void)
 
 	numIcons = r_newrefdef.numInventoryIcons;
 
-	hud_scale = InventoryHUDScale();
+	hud_scale = R_HUDScale();
 
 	// set coordinates for specific inventory modes
 	if (r_newrefdef.inventory_mode == INVMODE_ITEM_ICONS)

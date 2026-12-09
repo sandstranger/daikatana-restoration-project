@@ -19,6 +19,34 @@ void	*notify_font = NULL;
 static	int		con_fontHeight = 8;
 static	int		notify_fontHeight = 8;
 
+// The console, its notify lines over the game and the chat line at the HUD's scale (HUD Scale): their 8 pixel
+// fonts were specks on a phone. Con_CheckResize narrows the lines to the scaled characters.
+static float Con_Scale(void)
+{
+	return SCR_HUDUserScale();
+}
+
+static int Con_LineHeight(void)
+{
+	return (int)(con_fontHeight * Con_Scale() + 0.5f);
+}
+
+static int Con_DrawText(DRAWSTRUCT &drawStruct)
+{
+	SCR_TextScaleDraw(drawStruct, Con_Scale());
+	return re.DrawString(drawStruct);
+}
+
+// the chat line's pictures, placed from the top left corner
+static void Con_DrawChatPic(DRAWSTRUCT &drawStruct)
+{
+	const float scale = Con_Scale();
+	drawStruct.nXPos = (int)(drawStruct.nXPos * scale);
+	drawStruct.nYPos = (int)(drawStruct.nYPos * scale);
+	SCR_TextScaleDraw(drawStruct, scale);
+	re.DrawPic(drawStruct);
+}
+
 #define		MAXCMDLINE	256
 extern	char	key_lines[32][MAXCMDLINE];
 extern	int		edit_line;
@@ -120,7 +148,7 @@ int	DrawString (int x, int y, char *s)
 	drawStruct.nXPos = x;
 	drawStruct.nYPos = y;
 	drawStruct.pImage = con_font;
-	return re.DrawString( drawStruct );
+	return Con_DrawText( drawStruct );
 // consolidation change: SCG 3-15-99
 //==================================
 
@@ -157,7 +185,7 @@ int	DrawAltString (int x, int y, char *s)
 	drawStruct.nXPos = x;
 	drawStruct.nYPos = y;
 	drawStruct.pImage = con_font;
-	return re.DrawString( drawStruct );
+	return Con_DrawText( drawStruct );
 // consolidation change: SCG 3-15-99
 //==================================
 
@@ -472,7 +500,7 @@ void Con_CheckResize (void)
 	int		i, j, width, oldwidth, oldtotallines, numlines, numchars;
 	char	tbuf[CON_TEXTSIZE];
 
-	width = (viddef.width / 8) - 2;
+	width = (int)(viddef.width / (8 * Con_Scale())) - 2;
 
 	if (width == con.linewidth)
 		return;
@@ -700,7 +728,7 @@ The input line scrolls horizontally if typing goes beyond the right edge
 void Con_DrawInput (void)
 {
 //	int		y, x;
-	int		i, lineHeight = con_fontHeight + 2;
+	int		i, lineHeight = (int)((con_fontHeight + 2) * Con_Scale() + 0.5f);
 	char	*text;
 
 	if (cls.key_dest == key_menu)
@@ -739,7 +767,7 @@ void Con_DrawInput (void)
 	DRAWSTRUCT drawStruct;
 	if (con.mode == CON_QUICK)
 	{
-	    re.DrawFill( 0, viddef.height - con_fontHeight - 2, viddef.width, con_fontHeight + 2, rgbColor, 1.0 );// consolidation change: SCG 3-11-99
+	    re.DrawFill( 0, viddef.height - lineHeight, viddef.width, lineHeight, rgbColor, 1.0 );// consolidation change: SCG 3-11-99
 //		for (i = 0, x = 0; i < con.linewidth; i++)
 //		{
 //			//	re.DrawChar ( (i+1)<<3, viddef.height - 10, text[i]);
@@ -751,9 +779,9 @@ void Con_DrawInput (void)
 		drawStruct.nFlags = DSFLAG_BLEND;
 		drawStruct.szString = text;
 		drawStruct.nXPos = 0;
-		drawStruct.nYPos = viddef.height - con_fontHeight;
+		drawStruct.nYPos = viddef.height - Con_LineHeight();
 		drawStruct.pImage = con_font;
-		re.DrawString( drawStruct );
+		Con_DrawText( drawStruct );
 // consolidation change: SCG 3-15-99
 //==================================
 	}
@@ -770,7 +798,7 @@ void Con_DrawInput (void)
 		drawStruct.nXPos = 0;
 		drawStruct.nYPos = con.vislines - lineHeight;
 		drawStruct.pImage = con_font;
-		re.DrawString( drawStruct );
+		Con_DrawText( drawStruct );
 // consolidation change: SCG 3-15-99
 //==================================
 	}
@@ -817,7 +845,7 @@ void Con_DrawNotify (void)
 	if (cls.key_dest != key_message)
 	  v = 0;
 	else
-    v = C_TEXTENTRY_HEIGHT;  // position Y underneath chat graphic
+    v = (int)(C_TEXTENTRY_HEIGHT * Con_Scale());  // position Y underneath chat graphic
 
 	for (i = con.current - NUM_CON_TIMES + 1; i <= con.current; i++)
 	{
@@ -842,10 +870,10 @@ void Con_DrawNotify (void)
 		drawStruct.nXPos = 0;
 		drawStruct.nYPos = v;
 		drawStruct.pImage = notify_font;
-		re.DrawString( drawStruct );
+		Con_DrawText( drawStruct );
 		bDrewNotify = true;
 
-		v += notify_fontHeight;
+		v += (int)(notify_fontHeight * Con_Scale() + 0.5f);
 	}
 
 
@@ -862,19 +890,19 @@ void Con_DrawNotify (void)
     drawStruct.nFlags = DSFLAG_PALETTE | DSFLAG_BLEND;
 		drawStruct.nXPos = 0;
 		drawStruct.nYPos = 0;
-		re.DrawPic(drawStruct);
+		Con_DrawChatPic(drawStruct);
 
     drawStruct.pImage = re.RegisterPic( "pics/chat/chat2.tga", NULL, NULL, RESOURCE_INTERFACE );
 		drawStruct.nFlags = DSFLAG_PALETTE | DSFLAG_BLEND;
 		drawStruct.nXPos = 256;
 		drawStruct.nYPos = 0;
-		re.DrawPic(drawStruct);
+		Con_DrawChatPic(drawStruct);
 
     drawStruct.pImage = re.RegisterPic( "pics/chat/chat3.tga", NULL, NULL, RESOURCE_INTERFACE );
 		drawStruct.nFlags = DSFLAG_PALETTE | DSFLAG_BLEND;
 		drawStruct.nXPos = 512;
 		drawStruct.nYPos = 0;
-		re.DrawPic(drawStruct);
+		Con_DrawChatPic(drawStruct);
 
 		/*
 		if (chat_team)
@@ -885,7 +913,7 @@ void Con_DrawNotify (void)
 			drawStruct.nXPos = 8;
 			drawStruct.nYPos = v;
 			drawStruct.pImage = notify_font;
-			skip = 8 + re.DrawString( drawStruct );
+			skip = 8 + Con_DrawText( drawStruct );
 
 		}
 		else
@@ -896,7 +924,7 @@ void Con_DrawNotify (void)
 			drawStruct.nXPos = 8;
 			drawStruct.nYPos = v;
 			drawStruct.pImage = notify_font;
-			skip = 8 + re.DrawString( drawStruct );
+			skip = 8 + Con_DrawText( drawStruct );
 
 		}
     */
@@ -927,12 +955,12 @@ void Con_DrawNotify (void)
 
 		drawStruct.nFlags   = DSFLAG_BLEND;
 		drawStruct.szString = s;
-		drawStruct.nXPos    = C_TEXTENTRY_X;
-		drawStruct.nYPos    = C_TEXTENTRY_Y;     // always position Y within chat graphic
+		drawStruct.nXPos    = (int)(C_TEXTENTRY_X * Con_Scale());
+		drawStruct.nYPos    = (int)(C_TEXTENTRY_Y * Con_Scale());     // always position Y within chat graphic
 		drawStruct.pImage   = notify_font;
 
-//		x += re.DrawString( drawStruct );
-		re.DrawString( drawStruct );
+//		x += Con_DrawText( drawStruct );
+		Con_DrawText( drawStruct );
 
 
 	  // blinking cursor text entry
@@ -946,14 +974,14 @@ void Con_DrawNotify (void)
 
 		drawStruct.nFlags = DSFLAG_BLEND;
 		drawStruct.szString = tempstr;
-		drawStruct.nXPos = C_TEXTENTRY_X + re.StringWidth(s, notify_font, -1);
-		drawStruct.nYPos = C_TEXTENTRY_Y;     // always position Y within chat graphic
+		drawStruct.nXPos = (int)((C_TEXTENTRY_X + re.StringWidth(s, notify_font, -1)) * Con_Scale());
+		drawStruct.nYPos = (int)(C_TEXTENTRY_Y * Con_Scale());     // always position Y within chat graphic
 		drawStruct.pImage = notify_font;
 
-		re.DrawString( drawStruct );
+		Con_DrawText( drawStruct );
 		
 
-		v += notify_fontHeight;
+		v += (int)(notify_fontHeight * Con_Scale() + 0.5f);
 	}
 	
 	if (v)
@@ -1118,7 +1146,7 @@ void Con_DrawVersion(int x, int y)
 	drawStruct.nXPos = x;
 	drawStruct.nYPos = y;
 	drawStruct.pImage = con_font;
-	re.DrawString( drawStruct );
+	Con_DrawText( drawStruct );
 }
 /*
 ================
@@ -1219,16 +1247,16 @@ void Con_DrawConsole (float frac)
 	}
 	else if (con.mode == CON_QUICK)
 	{
-		rows = (lines / con_fontHeight) - 1;		// rows of text to draw
+		rows = (lines / Con_LineHeight()) - 1;		// rows of text to draw
 
-		y = lines - con_fontHeight;
+		y = lines - Con_LineHeight();
 	}
 	else
 	{
-		rows = (lines - con_fontHeight) / con_fontHeight;		// rows of text to draw
+		rows = (lines - Con_LineHeight()) / Con_LineHeight();		// rows of text to draw
 
-		y = lines - con_fontHeight * 2;
-		Con_DrawVersion(viddef.width - 200,y);
+		y = lines - Con_LineHeight() * 2;
+		Con_DrawVersion(viddef.width - (int)(200 * Con_Scale()),y);
 /*
 		Com_sprintf (version, sizeof(version), "ver: %s", VERSION);
 		strupr( version );
@@ -1238,33 +1266,33 @@ void Con_DrawConsole (float frac)
 		drawStruct.nXPos = viddef.width - 200;
 		drawStruct.nYPos = lines - 15;
 		drawStruct.pImage = con_font;
-		re.DrawString( drawStruct );*/
+		Con_DrawText( drawStruct );*/
 	}
 
 	// draw from the bottom up
 	if (con.display != con.current)
 	{
 	// draw arrows to show the buffer is backscrolled
-		for (x = 0; x < con.linewidth; x ++)
+		for (x = 0; x < con.linewidth && x < (int)sizeof(tempstr) - 1; x ++)
 		{
 			tempstr[x] = '^';
 //			re.DrawChar ( (x+1)<<3, y, '^');
 //			re.Draw_AlphaChar ((x + 1) << 3, y, '^', 0, 0, 0, 0, vec3_identity, 0, con_font);
 		}
-		tempstr[con.linewidth - 1] = '\0';
+		tempstr[(x > 0) ? x - 1 : 0] = '\0';	// (a line wider than tempstr wrote past it)
 		drawStruct.nFlags = DSFLAG_BLEND;
 		drawStruct.szString = tempstr;
 		drawStruct.nXPos = 0;
 		drawStruct.nYPos = y;
 		drawStruct.pImage = con_font;
-		re.DrawString( drawStruct );
+		Con_DrawText( drawStruct );
 
-		y -= con_fontHeight;
+		y -= Con_LineHeight();
 		rows--;
 	}
 	
 	row = con.display;
-	for (i=0 ; i < rows ; i++, y -= con_fontHeight, row--)
+	for (i=0 ; i < rows ; i++, y -= Con_LineHeight(), row--)
 	{
 		if (row < 0)
 			break;
@@ -1286,7 +1314,7 @@ void Con_DrawConsole (float frac)
 		drawStruct.nXPos = 0;
 		drawStruct.nYPos = y;
 		drawStruct.pImage = con_font;
-		re.DrawString( drawStruct );
+		Con_DrawText( drawStruct );
 // consolidation change: SCG 3-15-99
 //==================================
 	}

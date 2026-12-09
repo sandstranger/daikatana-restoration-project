@@ -22,6 +22,67 @@
 #define SB_WIDTH				50//64
 
 #define SB_CTF_MAX_SCORES		2		// WAW: Max Scores.
+
+// The scoreboards at the HUD's scale (HUD Scale): their pixels were specks on a phone. A board's draws scale about
+// a pivot - the middle of the screen's width, and its top for the single player board, its middle for the
+// multiplayer one - less if the board would not fit the screen.
+static float sb_scale = 1.0f;
+static int sb_pivot_x = 0, sb_pivot_y = 0;
+
+static void SB_ScaleBegin(int pivot_x, int pivot_y, int board_width, int board_height)
+{
+	float scale = SCR_HUDUserScale();
+	if (board_width > 0 && board_width * scale > viddef.width * 0.95f)
+		scale = viddef.width * 0.95f / board_width;
+	if (board_height > 0 && board_height * scale > viddef.height * 0.95f)
+		scale = viddef.height * 0.95f / board_height;
+	sb_scale = (scale < 1.0f) ? 1.0f : scale;
+	sb_pivot_x = pivot_x;
+	sb_pivot_y = pivot_y;
+}
+
+static void SB_ScaleDraw(DRAWSTRUCT &d)
+{
+	if (sb_scale <= 1.001f)
+		return;
+	if (d.nFlags & DSFLAG_FLAT)
+	{
+		// a flat box: nLeft / nTop its corner, nRight / nBottom its size
+		d.nLeft = sb_pivot_x + (int)((d.nLeft - sb_pivot_x) * sb_scale);
+		d.nTop = sb_pivot_y + (int)((d.nTop - sb_pivot_y) * sb_scale);
+		d.nRight = (int)(d.nRight * sb_scale + 0.5f);
+		d.nBottom = (int)(d.nBottom * sb_scale + 0.5f);
+		return;
+	}
+	d.nXPos = sb_pivot_x + (int)((d.nXPos - sb_pivot_x) * sb_scale);
+	d.nYPos = sb_pivot_y + (int)((d.nYPos - sb_pivot_y) * sb_scale);
+	if (d.nFlags & DSFLAG_SCALE)
+	{
+		d.fScaleX *= sb_scale;
+		d.fScaleY *= sb_scale;
+	}
+	else
+	{
+		d.nFlags |= DSFLAG_SCALE;
+		d.fScaleX = sb_scale;
+		d.fScaleY = sb_scale;
+	}
+	d.nFlags |= DSFLAG_NOMIP;
+}
+
+static void SB_Pic(DRAWSTRUCT &drawStruct)
+{
+	DRAWSTRUCT d = drawStruct;
+	SB_ScaleDraw(d);
+	re.DrawPic(d);
+}
+
+static int SB_String(DRAWSTRUCT &drawStruct)
+{
+	DRAWSTRUCT d = drawStruct;
+	SB_ScaleDraw(d);
+	return re.DrawString(d);
+}
 ///////////////////////////////////////////////////////////////////////////////
 //	typedefs
 ///////////////////////////////////////////////////////////////////////////////
@@ -142,7 +203,7 @@ void SB_DrawString(int32 x, int32 y, const char *str, int32 max_pixel_width, int
         //draw the whole string.
 		strDrawStruct.szString = str;
     }
-	re.DrawString( strDrawStruct );
+	SB_String( strDrawStruct );
 }
 
 void SB_DrawTime(int32 x, int32 y)
@@ -295,6 +356,8 @@ void sb_DrawMulti()
 
 		return;
 	}
+	SB_ScaleBegin(viddef.width / 2, viddef.height / 2, g_MultiScoreboard.char_width * SB_WIDTH,
+		g_MultiScoreboard.char_height * 18);
 
 //==================================
 // consolidation change: SCG 3-16-99
@@ -336,28 +399,28 @@ void sb_DrawMulti()
 			// team 1 stat headers
 			drawStruct.nXPos = CTF_X_POS(0,CTF_TAB_PLAYER);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_NAME];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 
 			drawStruct.nXPos = CTF_X_POS(0,CTF_TAB_KILLS);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_SCORE];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 
 			drawStruct.nXPos = CTF_X_POS(0,CTF_TAB_PING);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_PING];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 
 			// team 2 stat headers
 			drawStruct.nXPos = CTF_X_POS(1,CTF_TAB_PLAYER);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_NAME];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 
 			drawStruct.nXPos = CTF_X_POS(1,CTF_TAB_KILLS);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_SCORE];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 
 			drawStruct.nXPos = CTF_X_POS(1,CTF_TAB_PING);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_PING];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 		}
 
 		float headerTop = drawStruct.nYPos;
@@ -378,12 +441,12 @@ void sb_DrawMulti()
 
 			buffer64 buf("%s - %d",tongue_ctf[T_CTF_RED_TEAM_NAME + ctf_info1.num - 1],ctf_info1.captures);
 			drawStruct.szString = (const char *)buf;
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 
 			drawStruct.nXPos = nStat2;
 			buf.Set("%s - %d",tongue_ctf[T_CTF_RED_TEAM_NAME + ctf_info2.num - 1],ctf_info2.captures);
 			drawStruct.szString = (const char *)buf;
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 
 			// the player stats!
 			drawStruct.nYPos = g_MultiScoreboard.y+(g_MultiScoreboard.char_height/2);
@@ -432,19 +495,19 @@ void sb_DrawMulti()
 				SB_DrawString(CTF_X_POS(team,CTF_TAB_PLAYER),drawStruct.nYPos,name,CTF_X_POS(team,CTF_TAB_KILLS)-CTF_X_POS(team,CTF_TAB_PLAYER),g_MultiScoreboard.char_width);
 //				drawStruct.nXPos = CTF_X_POS(team,CTF_TAB_PLAYER);
 //				drawStruct.szString = name;
-//				re.DrawString( drawStruct );
+//				SB_String( drawStruct );
 
 // SCG[1/16/00]: 				sprintf( out, "%5i", score->frags );
 				Com_sprintf( out,sizeof(out), "%i", score->frags );
 				drawStruct.nXPos = CTF_X_POS(team,CTF_TAB_KILLS);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 
 // SCG[1/16/00]: 				sprintf( out, "%5i", score->ping );
 				Com_sprintf( out,sizeof(out), "%i", score->ping );
 				drawStruct.nXPos = CTF_X_POS(team,CTF_TAB_PING);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 			}
 		}
 
@@ -461,7 +524,7 @@ void sb_DrawMulti()
 		drawStructPic.fAlpha  = cInfo[ctf_info1.num - 1].a;			
 		drawStructPic.nLeft   = CTF_X_POS(0,CTF_TAB_PLAYER) - BANNER_PAD;						// x position
 		drawStructPic.nRight  = CTF_X_POS(1,CTF_TAB_PLAYER) - drawStructPic.nLeft - BANNER_PAD;	// set width of nodule			
-		re.DrawPic( drawStructPic ); // do it
+		SB_Pic( drawStructPic ); // do it
 
 		// big block for team 2
 		drawStructPic.nBottom = picBottom2 - picTop;									// height of nodule
@@ -469,7 +532,7 @@ void sb_DrawMulti()
 		drawStructPic.fAlpha  = cInfo[ctf_info2.num - 1].a;			
 		drawStructPic.nLeft   = CTF_X_POS(1,CTF_TAB_PLAYER) - BANNER_PAD;						// x position
 		drawStructPic.nRight  = CTF_X_POS(2,CTF_TAB_PLAYER) - drawStructPic.nLeft - BANNER_PAD;	// set width of nodule			
-		re.DrawPic( drawStructPic ); // do it
+		SB_Pic( drawStructPic ); // do it
 
 		// header highlights
 		drawStructPic.nTop    = headerTop;												// y position
@@ -480,14 +543,14 @@ void sb_DrawMulti()
 		drawStructPic.fAlpha  = cInfo[ctf_info1.num - 1].a;			
 		drawStructPic.nLeft   = CTF_X_POS(0,CTF_TAB_PLAYER) - BANNER_PAD;						// x position
 		drawStructPic.nRight  = CTF_X_POS(1,CTF_TAB_PLAYER) - drawStructPic.nLeft - BANNER_PAD;	// set width of nodule			
-		re.DrawPic( drawStructPic ); // do it
+		SB_Pic( drawStructPic ); // do it
 
 		// block for team 2
 		drawStructPic.rgbColor = CVector(cInfo[ctf_info2.num - 1].r,cInfo[ctf_info2.num - 1].g,cInfo[ctf_info2.num - 1].b);
 		drawStructPic.fAlpha  = cInfo[ctf_info2.num - 1].a;			
 		drawStructPic.nLeft   = CTF_X_POS(1,CTF_TAB_PLAYER) - BANNER_PAD;						// x position
 		drawStructPic.nRight  = CTF_X_POS(2,CTF_TAB_PLAYER) - drawStructPic.nLeft - BANNER_PAD;	// set width of nodule			
-		re.DrawPic( drawStructPic ); // do it
+		SB_Pic( drawStructPic ); // do it
 
 	}
 	else		// ------------------------------------------ begin deathmatch / teamplay deathmatch ----------------------------------------
@@ -496,37 +559,37 @@ void sb_DrawMulti()
 		if (g_MultiScoreboard.details)
 		{
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_NAME];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 			tabstops += 4;
 
 			drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_KILLS];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 			tabstops++;
 
 			drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_PING];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 			tabstops++;
 
 			drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_TIME];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 			tabstops++;
 
 			drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_SHOTS];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 			tabstops++;
 
 			drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_HITS];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 			tabstops++;
 
 			drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_DIED];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 
 			bandTop = drawStruct.nYPos;
 			bandLeft = g_MultiScoreboard.sx - 3;
@@ -537,22 +600,22 @@ void sb_DrawMulti()
 		else
 		{
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_NAME];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 			tabstops += 3;
 
 			drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_KILLS];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 			tabstops ++;
 
 			drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_PING];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 			tabstops ++;
 
 			drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 			drawStruct.szString = tongue_scoreboard[T_SCOREBOARD_TIME];
-			re.DrawString( drawStruct );
+			SB_String( drawStruct );
 
 			bandTop = drawStruct.nYPos;
 			bandLeft = g_MultiScoreboard.sx - 3;
@@ -575,7 +638,7 @@ void sb_DrawMulti()
 		drawStructPic.nLeft   = bandLeft;												//	 x position
 		drawStructPic.nRight  = bandWidth;										// set width of nodule			
 		drawStructPic.nBottom = g_MultiScoreboard.char_height + 3;										// height of nodule
-		re.DrawPic( drawStructPic ); // do it
+		SB_Pic( drawStructPic ); // do it
 		// re.DrawFill(g_MultiScoreboard.sx - 4, g_MultiScoreboard.y + 4 , (g_MultiScoreboard.char_width * 52) + 4, 1, 55);
 	// consolidation change: SCG 3-16-99
 	//==================================
@@ -779,7 +842,7 @@ void sb_DrawMulti()
 //#define STRING_WIDTH(str)				(re.StringWidth(str, scoreboard_font, -1))
 //void SB_DrawString(int32 x, int32 y, const char *str, int32 max_pixel_width, int32 char_width) 
 //				drawStruct.szString = name;
-//				re.DrawString( drawStruct );
+//				SB_String( drawStruct );
 				tabstops += 4;
 /*				if (strlen(scoreString))
 				{
@@ -794,37 +857,37 @@ void sb_DrawMulti()
 				Com_sprintf( out,sizeof(out), "%i", score->frags );
 				drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 				tabstops++;
 
 				Com_sprintf( out,sizeof(out), "%i", score->ping );
 				drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 				tabstops++;
 
 				Com_sprintf( out,sizeof(out), "%i", score->time_on );
 				drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 				tabstops++;
 
 				Com_sprintf( out,sizeof(out), "%i", score->shots_fired );
 				drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 				tabstops++;
 
 				Com_sprintf( out,sizeof(out), "%i", score->shots_hit );
 				drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 				tabstops++;
 
 				Com_sprintf( out,sizeof(out), "%i", score->num_deaths );
 				drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 
 				int team = score->team - 1;
 				if (g_MultiScoreboard.teamplay && (team >= 0) && (team <= 7))
@@ -836,8 +899,8 @@ void sb_DrawMulti()
 					drawStructPic.nLeft   = g_MultiScoreboard.sx - 3;												//	 x position
 					drawStructPic.nRight  = drawStruct.nXPos + tabwidth + 3 - drawStructPic.nLeft;					// set width of nodule			
 					drawStructPic.nBottom = g_MultiScoreboard.char_height + 3;										// height of nodule
-					re.DrawPic( drawStructPic ); // do it
-					re.DrawPic( drawStructPic ); // do it
+					SB_Pic( drawStructPic ); // do it
+					SB_Pic( drawStructPic ); // do it
 				}
 
 				if (g_MultiScoreboard.teamplay)
@@ -859,25 +922,25 @@ void sb_DrawMulti()
 				}
 //				SB_DrawString(drawStruct.nXPos,drawStruct.nYPos,name,2.5 * tabwidth,g_MultiScoreboard.char_width);
 //				drawStruct.szString = name;
-//				re.DrawString( drawStruct );
+//				SB_String( drawStruct );
 				tabstops += 3;
 				
 				Com_sprintf( out,sizeof(out), "%i", score->frags );
 				drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 				tabstops++;
 
 				Com_sprintf( out, sizeof(out), "%i", score->ping );
 				drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 				tabstops++;
 
 				Com_sprintf( out,sizeof(out), "%i", score->time_on );
 				drawStruct.nXPos = g_MultiScoreboard.sx + (tabwidth * tabstops) - (tabwidth/2);
 				drawStruct.szString = out;
-				re.DrawString( drawStruct );
+				SB_String( drawStruct );
 				tabstops++;
 
 				int team = score->team - 1;
@@ -890,8 +953,8 @@ void sb_DrawMulti()
 					drawStructPic.nLeft   = g_MultiScoreboard.sx - 3;												//	 x position
 					drawStructPic.nRight  = drawStruct.nXPos + tabwidth + 3 - drawStructPic.nLeft;										// set width of nodule			
 					drawStructPic.nBottom = g_MultiScoreboard.char_height + 3;										// height of nodule
-					re.DrawPic( drawStructPic ); // do it
-					re.DrawPic( drawStructPic ); // do it
+					SB_Pic( drawStructPic ); // do it
+					SB_Pic( drawStructPic ); // do it
 				}
 
 				if (g_MultiScoreboard.teamplay)
@@ -904,7 +967,7 @@ void sb_DrawMulti()
 		if (!g_MultiScoreboard.teamplay)
 		{
 			drawStructPic.nBottom = g_MultiScoreboard.y + 8 - drawStructPic.nTop;		// height of nodule
-			re.DrawPic( drawStructPic ); // do it
+			SB_Pic( drawStructPic ); // do it
 		}
 	}
    
@@ -967,6 +1030,7 @@ void sb_DrawSingle()
 
 //	g_SingleScoreboard.nCurrentY	= ( viddef.height * 0.5 ) - 32;
 	g_SingleScoreboard.nCurrentY	= 64;
+	SB_ScaleBegin(viddef.width / 2, 0, (int)barWidth + 6, 0);
 
 	DRAWSTRUCT drawStruct;
 	drawStruct.nFlags	= DSFLAG_BLEND;
@@ -996,37 +1060,37 @@ void sb_DrawSingle()
 	drawStructPic.nBottom = g_SingleScoreboard.nCharHeight + 3;										// height of nodule
 	drawStructPic.nLeft   = g_SingleScoreboard.nStartX - 3 + ( tabwidth * tabstops ) - ( tabwidth / 2 );// x position
 	drawStructPic.nRight  = barWidth + 3;															// set width of nodule			
-	re.DrawPic( drawStructPic ); // do it
+	SB_Pic( drawStructPic ); // do it
 	drawStructPic.nBottom += g_SingleScoreboard.nCharHeight*1.5;										// height of nodule
-	re.DrawPic( drawStructPic ); // do it
+	SB_Pic( drawStructPic ); // do it
 
 	if( g_SingleScoreboard.nDaikatanaExperience != -1 )
 	{
 		// SCG[12/21/99]: Draw "Daikatana" text
 		drawStruct.nXPos = g_SingleScoreboard.nStartX + ( tabwidth * tabstops ) - ( tabwidth / 2 );
 		drawStruct.szString = "Daikatana";
-		re.DrawString( drawStruct );
+		SB_String( drawStruct );
 		tabstops++;
 	}
 	// SCG[12/21/99]: Draw "Monsters" text
 	drawStruct.nXPos = g_SingleScoreboard.nStartX + ( tabwidth * tabstops ) - ( tabwidth / 2 );
 	drawStruct.szString = tongue_menu[T_MENU_MONSTERS];//"Monsters";
-	re.DrawString( drawStruct );
+	SB_String( drawStruct );
 	tabstops++;
 	// SCG[12/21/99]: Draw "Secrets" text
 	drawStruct.nXPos = g_SingleScoreboard.nStartX + ( tabwidth * tabstops ) - ( tabwidth / 2 );
 	drawStruct.szString = tongue_menu[T_MENU_SECRETS];//"Secrets";
-	re.DrawString( drawStruct );
+	SB_String( drawStruct );
 	tabstops++;
 	// SCG[12/21/99]: Draw "Time" text
 	drawStruct.nXPos = g_SingleScoreboard.nStartX + ( tabwidth * tabstops ) - ( tabwidth / 2 );
 	drawStruct.szString = tongue_menu[T_MENU_TIME];//"Time";
-	re.DrawString( drawStruct );
+	SB_String( drawStruct );
 	tabstops++;
 	// SCG[12/21/99]: Draw "Total Time" text
 	drawStruct.nXPos = g_SingleScoreboard.nStartX + ( tabwidth * tabstops ) - ( tabwidth / 2 );
 	drawStruct.szString = tongue_menu[T_MENU_TOTAL_TIME];//"Total Time";
-	re.DrawString( drawStruct );
+	SB_String( drawStruct );
 	tabstops++;
 
 	tabstops = 0;
@@ -1038,7 +1102,7 @@ void sb_DrawSingle()
 		drawStruct.nXPos = g_SingleScoreboard.nStartX + ( tabwidth * tabstops ) - ( tabwidth / 2 );
 		Com_sprintf( string,sizeof(string), "%3.2f / 5", (float)g_SingleScoreboard.nDaikatanaExperience / 100.0);
 		drawStruct.szString = string;
-		re.DrawString( drawStruct );
+		SB_String( drawStruct );
 		tabstops++;
 	}
 
@@ -1046,13 +1110,13 @@ void sb_DrawSingle()
 	drawStruct.nXPos = g_SingleScoreboard.nStartX + ( tabwidth * tabstops ) - ( tabwidth / 2 );
 	Com_sprintf( string,sizeof(string), "%d / %d", g_SingleScoreboard.nNumMonstersKilled, g_SingleScoreboard.nNumMonsters );
 	drawStruct.szString = string;
-	re.DrawString( drawStruct );
+	SB_String( drawStruct );
 	tabstops++;
 	// SCG[12/21/99]: Draw "Secrets" value
 	drawStruct.nXPos = g_SingleScoreboard.nStartX + ( tabwidth * tabstops ) - ( tabwidth / 2 );
 	Com_sprintf( string,sizeof(string), "%d / %d", g_SingleScoreboard.nNumSecretsFound, g_SingleScoreboard.nNumSecrets );
 	drawStruct.szString = string;
-	re.DrawString( drawStruct );
+	SB_String( drawStruct );
 	tabstops++;
 	// SCG[12/21/99]: Draw "Time" value
 	drawStruct.nXPos	= g_SingleScoreboard.nStartX + ( tabwidth * tabstops ) - ( tabwidth / 2 );
@@ -1061,7 +1125,7 @@ void sb_DrawSingle()
 	int nSeconds		= ( ( int )g_SingleScoreboard.fTime % 60 );
 	Com_sprintf( string,sizeof(string), "%02d:%02d:%02d", nHours, nMinutes, nSeconds );
 	drawStruct.szString = string;
-	re.DrawString( drawStruct );
+	SB_String( drawStruct );
 	tabstops++;
 
 	// SCG[12/21/99]: Draw "Total Time" value
@@ -1071,7 +1135,7 @@ void sb_DrawSingle()
 	nSeconds			= ( ( int )g_SingleScoreboard.fTimeTotal % 60 );
 	Com_sprintf( string,sizeof(string), "%02d:%02d:%02d", nHours, nMinutes, nSeconds );
 	drawStruct.szString = string;
-	re.DrawString( drawStruct );
+	SB_String( drawStruct );
 	tabstops++;
 
 	g_SingleScoreboard.nUpLastFrame = 1;
