@@ -371,6 +371,15 @@ void CMenuSubMouse::DrawForeground()
 		DKM_DrawString(MOUSE_COL1_X, mouse_line_y(i), mouse_bindings[MA_BUTTON1 + i], NULL, false, draw_bright);
 	}
 
+	// the d-pad's rows, as HitAction and HitCommand find them: a click picks the action, then its command (the
+	// arrows only scrolled the commands; the actions were the mouse's alone)
+	DKM_NavListRows(&action_hilight, MOUSE_COL0_X, mouse_line_y(0), MOUSE_ACTION_RIGHT - 5, mouse_line_y(MA_NUM_ACTIONS),
+		MA_NUM_ACTIONS, MA_NUM_ACTIONS, false, false);
+	if (selection != MA_NONE)
+		DKM_NavListRows(&command_hilight, MOUSE_COMMAND_LEFT, mouse_line_y(0), MOUSE_COMMAND_RIGHT,
+			mouse_line_y(MOUSE_NUM_COMMANDS_VISIBLE), MOUSE_NUM_COMMANDS_VISIBLE, num_command_items - top_index,
+			top_index > 0, top_index + MOUSE_NUM_COMMANDS_VISIBLE < num_command_items);
+
     // reverse y-axis button
     reverse_axis.Check(m_pitch->value < 0);
     reverse_axis.DrawForeground();
@@ -504,6 +513,14 @@ void CMenuSubMouse::PlaceEntities()
 }
 
 
+bool CMenuSubMouse::NavScroll(const void *list, int32 direction)
+{
+	if (list != &command_hilight || selection == MA_NONE)
+		return false;
+	TopIndex(top_index + direction);
+	return true;
+}
+
 bool CMenuSubMouse::Keydown(int32 key)
 {
 	if (selection != MA_NONE)
@@ -511,12 +528,10 @@ bool CMenuSubMouse::Keydown(int32 key)
 		switch(key)
 		{
 		case K_MWHEELUP:
-		case K_UPARROW:
             TopIndex(top_index - 1);
 			return true;
 
 		case K_MWHEELDOWN:
-		case K_DOWNARROW:
             TopIndex(top_index + 1);
 			return true;
 		};

@@ -759,8 +759,9 @@ bool CInterfaceInputField::Keydown(int32 key) {
     //check the key that was pressed.
     switch (key) {
         case K_LEFTARROW:
-            // at the text's start the arrow leaves the field: the d-pad goes on to the next control (NavKey)
-            if (insertion_bar_position <= 0) {
+            // at the text's start a fresh press leaves the field: the d-pad goes on to the next control (NavKey);
+            // held, the arrow stays
+            if (insertion_bar_position <= 0 && key_repeats[key] <= 1) {
                 StopEditing();
                 return false;
             }
@@ -776,7 +777,7 @@ bool CInterfaceInputField::Keydown(int32 key) {
             return true;
         case K_RIGHTARROW:
             // at the text's end the arrow leaves the field, as at its start
-            if (insertion_bar_position >= (int32)strlen(text)) {
+            if (insertion_bar_position >= (int32)strlen(text) && key_repeats[key] <= 1) {
                 StopEditing();
                 return false;
             }
@@ -1217,6 +1218,10 @@ int32 CInterfaceSlider::NavStepX(int32 direction) const {
     bound_max(tick, steps - 1);
     //MousePos turns x into tick (x - norm_x) / w * steps: the middle of that tick's span
     return norm_x + int32((tick + 0.5f) * w / steps);
+}
+
+bool CInterfaceSlider::NavCanStep(int32 direction) const {
+    return (direction < 0) ? (position > 0) : (position < steps - 1);
 }
 
 void CInterfaceSlider::DrawForeground() {
@@ -2730,12 +2735,16 @@ bool CInterfaceFileBox::Keydown(int32 key)
 //	        if (!(key == K_MWHEELUP || key == K_MWHEELDOWN  || (key >= K_MOUSE1 && key <= K_MOUSE3)))
     switch (key)
     {
+    // at the first or the last file a fresh press goes on to the control that way (CMenuMain::NavKey);
+    // held, the arrow stays on the list
     case K_UPARROW:
-		Select(selected_file_index - 1);
+		if (Select(selected_file_index - 1) == false && key_repeats[key] <= 1)
+			return false;
         return true;
 
     case K_DOWNARROW:
-		Select(selected_file_index + 1);
+		if (Select(selected_file_index + 1) == false && key_repeats[key] <= 1)
+			return false;
         return true;
 
     case K_PGUP:

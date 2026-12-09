@@ -818,6 +818,9 @@ struct dkm_nav_target_t {
     const void *owner;
     int32 left, top, right, bottom;
     dkm_nav_kind_t kind;
+    // a row of a list (DKM_NavListRows): the list, and DKM_NAV_MORE_ABOVE / BELOW where it scrolls from here
+    const void *list;
+    int32 more;
 };
 
 static dkm_nav_target_t dkm_nav_drawing[DKM_NAV_MAX_TARGETS];
@@ -825,14 +828,17 @@ static int32 dkm_nav_drawing_count;
 static dkm_nav_target_t dkm_nav_targets[DKM_NAV_MAX_TARGETS];
 static int32 dkm_nav_target_count;
 
-void DKM_NavTarget(const void *owner, int32 left, int32 top, int32 right, int32 bottom, dkm_nav_kind_t kind)
+static void DKM_NavAdd(const void *owner, int32 left, int32 top, int32 right, int32 bottom, dkm_nav_kind_t kind,
+                       const void *list, int32 more)
 {
     if (right <= left || bottom <= top)
         return;
 
-    // a button gives itself as its background draws and again with its text
+    // a button gives itself as its background draws and again with its text; a list's rows share the list
     for (int32 i = 0; i < dkm_nav_drawing_count; i++) {
-        if (dkm_nav_drawing[i].owner == owner)
+        const dkm_nav_target_t &drawn = dkm_nav_drawing[i];
+        if (drawn.owner == owner && drawn.list == list &&
+            (list == NULL || (drawn.left == left && drawn.top == top)))
             return;
     }
     if (dkm_nav_drawing_count >= DKM_NAV_MAX_TARGETS)
@@ -845,6 +851,31 @@ void DKM_NavTarget(const void *owner, int32 left, int32 top, int32 right, int32 
     target.right = right;
     target.bottom = bottom;
     target.kind = kind;
+    target.list = list;
+    target.more = more;
+}
+
+void DKM_NavTarget(const void *owner, int32 left, int32 top, int32 right, int32 bottom, dkm_nav_kind_t kind)
+{
+    DKM_NavAdd(owner, left, top, right, bottom, kind, NULL, 0);
+}
+
+void DKM_NavListRows(const void *list, int32 left, int32 top, int32 right, int32 bottom, int32 rows, int32 shown,
+                     bool more_above, bool more_below)
+{
+    if (shown > rows)
+        shown = rows;
+    for (int32 i = 0; i < shown; i++) {
+        // compute_select_index's row i, a pixel inside it on every side
+        const int32 row_top = top + (bottom - top) * i / rows + 1;
+        const int32 row_bottom = top + (bottom - top) * (i + 1) / rows - 1;
+        int32 more = 0;
+        if (i == 0 && more_above)
+            more |= DKM_NAV_MORE_ABOVE;
+        if (i == shown - 1 && more_below)
+            more |= DKM_NAV_MORE_BELOW;
+        DKM_NavAdd(list, left + 1, row_top, right - 1, row_bottom, DKM_NAV_CLICK, list, more);
+    }
 }
 
 void DKM_Draw() {
@@ -1653,8 +1684,9 @@ bool CMenuMain::NavKey(int32 key)
         return false;
     }
 
+    // an arrow the text field being edited did not take (up, down; left / right at its ends) leaves it
     if (CurrentlyEditingField() != NULL)
-        return false;
+        CurrentlyEditingField()->StopEditing();
 
     // the controls drawn last frame, and the main buttons (DKM_ButtonNum's rows of the column at its middle)
     dkm_nav_target_t targets[DKM_NAV_MAX_TARGETS + DKMB_NUM_BUTTONS];
@@ -1684,6 +1716,8 @@ bool CMenuMain::NavKey(int32 key)
             target.top = column_top + (column_bottom - column_top) * b / DKMB_NUM_BUTTONS + 1;
             target.bottom = column_top + (column_bottom - column_top) * (b + 1) / DKMB_NUM_BUTTONS - 1;
             target.kind = DKM_NAV_CLICK;
+            target.list = NULL;
+            target.more = 0;
         }
     }
 
@@ -1700,8 +1734,18 @@ bool CMenuMain::NavKey(int32 key)
             current = i;
     }
 
-    // left / right on a slider move its tab: a click there, as a mouse would (the sub-menu applies it on MouseUp)
-    if (current >= 0 && targets[current].kind == DKM_NAV_SLIDER && dir_x != 0) {
+    // up / down on a list's first or last row: the list scrolls (the cursor stays) while it has more that way
+    if (current >= 0 && dir_y != 0 && targets[current].list != NULL && selection != DKMB_NONE &&
+        (targets[current].more & (dir_y < 0 ? DKM_NAV_MORE_ABOVE : DKM_NAV_MORE_BELOW)) != 0 &&
+        sub_menu[selection]->NavScroll(targets[current].list, dir_y) == true) {
+        MousePos(cursor_x, cursor_y);
+        return true;
+    }
+
+    // left / right on a slider move its tab: a click there, as a mouse would (the sub-menu applies it on MouseUp);
+    // at its end a fresh press goes on to the next control that way (held, the arrow stays on the slider)
+    if (current >= 0 && targets[current].kind == DKM_NAV_SLIDER && dir_x != 0 &&
+        (((const CInterfaceSlider *)targets[current].owner)->NavCanStep(dir_x) == true || key_repeats[key] > 1)) {
         const CInterfaceSlider *slider = (const CInterfaceSlider *)targets[current].owner;
         const int32 x = slider->NavStepX(dir_x);
         const int32 y = (targets[current].top + targets[current].bottom) / 2;

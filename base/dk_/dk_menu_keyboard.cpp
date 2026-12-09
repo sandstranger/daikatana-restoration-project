@@ -617,6 +617,26 @@ void CMenuSubKeyboard::DrawForeground()
 		draw_bright = (i == hilight_delay.Row() && hilight_delay.Col() == 1);
 		DKM_DrawString(KEY_COL2_X, key_line_y(i), KeyString(key2), NULL, false, draw_bright);
 	}   
+
+	// the keys' cells for the d-pad, as MouseDown hit tests them (column 2 from KEY_COL2_X - 3)
+	if (assigning_control == false)
+	{
+		const int32 top = key_line_y(0) - 3;
+		const int32 bottom = key_line_y(KEY_NUM_VISIBLE_LINES);
+		const bool above = top_index > 0;
+		const bool below = top_index + KEY_NUM_VISIBLE_LINES < KCC_NUM_COMMANDS;
+		const int32 shown = KCC_NUM_COMMANDS - top_index;
+		DKM_NavListRows(&top_index, KEY_COL1_X - 3, top, KEY_COL2_X - 3, bottom, KEY_NUM_VISIBLE_LINES, shown, above, below);
+		DKM_NavListRows(&top_index, KEY_COL2_X - 3, top, KEY_BORDER_RIGHT - 7, bottom, KEY_NUM_VISIBLE_LINES, shown, above, below);
+	}
+}
+
+bool CMenuSubKeyboard::NavScroll(const void *list, int32 direction)
+{
+	if (list != &top_index || assigning_control == true || confirm_dlg.Showing())
+		return false;
+	TopIndex(top_index + direction);
+	return true;
 }
 
 
@@ -723,7 +743,6 @@ bool CMenuSubKeyboard::Keydown(int32 key)
 			}
 			
 		case K_MWHEELUP:
-        case K_UPARROW :
 			{
 				// if hilighting something at the top, scroll up.
 				if (hilight_row < 1)
@@ -736,7 +755,6 @@ bool CMenuSubKeyboard::Keydown(int32 key)
 			}
 			
 		case K_MWHEELDOWN:
-        case K_DOWNARROW :
 			{
 				//if we are hilighting on the bottom row, scroll down.
 				if (hilight_row >= KEY_NUM_VISIBLE_LINES - 1)
@@ -748,29 +766,9 @@ bool CMenuSubKeyboard::Keydown(int32 key)
 				return true;
 			}
 			
-        case K_RIGHTARROW :
-			{
-				if (hilight_col == 0)
-					Hilight(hilight_row, 1);                    // move right column
-				
-				S_StartLocalSound(DKM_sounds[DKMS_BUTTON4]);
-				return true;
-			}
-			
-        case K_LEFTARROW :                              // move left column
-			{
-				if (hilight_col == 1)
-					Hilight(hilight_row, 0);
-				
-				S_StartLocalSound(DKM_sounds[DKMS_BUTTON4]);  // play sound
-				return true;
-			}
-			
-        case K_ENTER :
-			{
-				AssignStart();                                // start assign of selected key
-				return true;
-			}
+        // the arrows and Enter are the menu cursor's (CMenuMain::NavKey): the keys' cells are its targets
+        // (DrawForeground), a click on one starts the assignment, as the mouse's; the list scrolls in NavScroll.
+        // They moved a hilight of their own here: off the list nothing could be reached, not even the main menu.
 			
         case K_PGDN :
 			{
@@ -822,14 +820,6 @@ bool CMenuSubKeyboard::Keydown(int32 key)
 	
     switch (key)
     {
-	case K_UPARROW:
-		TopIndex(top_index - 1);
-		return true;
-		
-	case K_DOWNARROW:
-		TopIndex(top_index + 1);
-		return true;
-		
 	case K_PGUP:
 		TopIndex(top_index - KEY_NUM_VISIBLE_LINES / 2);
 		return true;
@@ -838,9 +828,6 @@ bool CMenuSubKeyboard::Keydown(int32 key)
 		TopIndex(top_index + KEY_NUM_VISIBLE_LINES / 2);
 		return true;
 		
-	case K_ENTER:
-		Hilight(0, 0);
-		return true;
     }
 	
     return false;

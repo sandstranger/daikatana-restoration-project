@@ -416,6 +416,11 @@ void CMenuSubJoystick::DrawForeground()
             //print the string.
             DKM_DrawString(JOY_COMMAND_LEFT + 5, joy_line_y(i), CommandName((key_config_command)index), NULL, false, draw_bright);
         }
+
+		// the d-pad's rows, as HitCommand finds them: a click binds the command (the arrows only scrolled them)
+		DKM_NavListRows(&command_hilight, JOY_COMMAND_LEFT, joy_line_y(0), JOY_COMMAND_RIGHT,
+			joy_line_y(JOY_NUM_COMMANDS_VISIBLE), JOY_NUM_COMMANDS_VISIBLE, num_command_items - top_index,
+			top_index > 0, top_index + JOY_NUM_COMMANDS_VISIBLE < num_command_items);
 		DKM_DrawString(JOY_HEADER_X, JOY_HEADER_Y2, tongue_menu[T_MENU_JOY_HEADER2], NULL, false, true); // highlighted
 	}
 	else if (usej)
@@ -451,6 +456,14 @@ void CMenuSubJoystick::PlaceEntities()
     }
 }
 
+bool CMenuSubJoystick::NavScroll(const void *list, int32 direction)
+{
+	if (list != &command_hilight || !SELECTION_VALID(selection))
+		return false;
+	TopIndex(top_index + direction);
+	return true;
+}
+
 bool CMenuSubJoystick::Keydown(int32 key) 
 {
 	if (SELECTION_VALID(key))
@@ -475,12 +488,10 @@ bool CMenuSubJoystick::Keydown(int32 key)
             command_list_delay.Abort();
 
 		case K_MWHEELUP:
-		case K_UPARROW:
             TopIndex(top_index - 1);
 			return true;
 
 		case K_MWHEELDOWN:
-		case K_DOWNARROW:
             TopIndex(top_index + 1);
 			return true;
 		};

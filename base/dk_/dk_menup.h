@@ -145,6 +145,13 @@ void DKM_DrawString(int32 norm_x, int32 norm_y, const char *str, int32 norm_max_
 // that way (the hover highlight shows it), Enter / A clicks there, left / right move a slider under the cursor.
 enum dkm_nav_kind_t { DKM_NAV_CLICK, DKM_NAV_SLIDER };
 void DKM_NavTarget(const void *owner, int32 left, int32 top, int32 right, int32 bottom, dkm_nav_kind_t kind);
+// A list a sub-menu draws itself (no controls of its own): its rows as list_box_hit_test splits left..right,
+// top..bottom into rows, the first shown of them holding items, clicked as the mouse would. Up on the first row
+// and down on the last scroll the list (CMenu::NavScroll) while there is more above / below.
+#define DKM_NAV_MORE_ABOVE 1
+#define DKM_NAV_MORE_BELOW 2
+void DKM_NavListRows(const void *list, int32 left, int32 top, int32 right, int32 bottom, int32 rows, int32 shown,
+                     bool more_above, bool more_below);
 
 //shuts down the menu.
 void DKM_Shutdown();
@@ -356,6 +363,9 @@ class CMenu {
     //returns true if the key was handled.
     virtual bool Keydown(int32 key);
     virtual bool Keyup(int32 key);
+
+    // the arrows scroll a list the menu draws itself (DKM_NavListRows): true if it scrolled
+    virtual bool NavScroll(const void *list, int32 direction) { return false; }
 };
 
 //class for the main menu with the 14 buttons.
@@ -634,6 +644,7 @@ public:
     virtual bool MousePos(int32 norm_x, int32 norm_y);
     virtual bool MouseDown(int32 norm_x, int32 norm_y);
     virtual bool MouseUp(int32 norm_x, int32 norm_y);
+    virtual bool NavScroll(const void *list, int32 direction);
 
 protected:
 	cvar_t *joy_forwardthreshold;	
@@ -700,6 +711,7 @@ class CMenuSubKeyboard : public CMenuSub {
     virtual bool MousePos(int32 norm_x, int32 norm_y);
     virtual bool MouseDown(int32 norm_x, int32 norm_y);
     virtual bool MouseUp(int32 norm_x, int32 norm_y);
+    virtual bool NavScroll(const void *list, int32 direction);
 
   protected:
 	bool ConfirmFinish();
@@ -795,6 +807,7 @@ class CMenuSubMouse : public CMenuSub {
     virtual bool MousePos(int32 norm_x, int32 norm_y);
     virtual bool MouseDown(int32 norm_x, int32 norm_y);
     virtual bool MouseUp(int32 norm_x, int32 norm_y);
+    virtual bool NavScroll(const void *list, int32 direction);
 
   protected:
     //box for the mouse actions.
@@ -1249,6 +1262,7 @@ public:
     virtual bool MousePos(int32 norm_x, int32 norm_y);
     virtual bool MouseDown(int32 norm_x, int32 norm_y);
     virtual bool MouseUp(int32 norm_x, int32 norm_y);
+    virtual bool NavScroll(const void *list, int32 direction);
 	
 	virtual void DrawModeJoin();	// WAW[11/23/99]: Added.
 

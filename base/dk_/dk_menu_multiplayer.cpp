@@ -2237,6 +2237,15 @@ void CMenuSubMultiplayer::DrawModeJoin()
 			}
 		}
 	}
+
+	// the games' rows for the d-pad, as MouseDown hit tests them (a click picks the game)
+	{
+		const int32 top = GetListTopIndex();
+		const int32 count = MaxJoinLines();
+		DKM_NavListRows(&local_list_top_index, MULTI_JOIN_LOCAL_LIST_LEFT, MULTI_JOIN_LOCAL_LIST_TOP,
+			MULTI_JOIN_LOCAL_LIST_RIGHT, MULTI_JOIN_LOCAL_LIST_BOTTOM, MULTI_JOIN_LOCAL_LIST_NUM_LINES, count - top,
+			top > 0, top + MULTI_JOIN_LOCAL_LIST_NUM_LINES < count);
+	}
 }
 
 
@@ -4048,6 +4057,17 @@ void CMenuSubMultiplayer::MoveJoinUp()
 		idx = 0;
 	SetListTopIndex( idx );
 	SetJoinListButtons();
+}
+
+bool CMenuSubMultiplayer::NavScroll(const void *list, int32 direction)
+{
+	if (list != &local_list_top_index || current_mode != MM_JOIN)
+		return false;
+	if (direction < 0)
+		MoveJoinUp();
+	else
+		MoveJoinDown();
+	return true;
 }
 
 void CMenuSubMultiplayer::MoveJoinDown()
