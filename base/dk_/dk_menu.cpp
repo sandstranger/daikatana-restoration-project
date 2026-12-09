@@ -878,6 +878,17 @@ void DKM_NavListRows(const void *list, int32 left, int32 top, int32 right, int32
     }
 }
 
+void DKM_NavCursor(int32 &norm_x, int32 &norm_y)
+{
+    norm_x = DKM_MenuNormX(dkm_mouse_x);
+    norm_y = DKM_MenuNormY(dkm_mouse_y);
+}
+
+void DKM_NavCursorTo(int32 norm_x, int32 norm_y)
+{
+    DKM_MousePos(DKM_MenuScreenX(norm_x), DKM_MenuScreenY(norm_y));
+}
+
 void DKM_Draw() {
     //get the elapsed time since last frame.
     int32 elapsed_time;

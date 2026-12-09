@@ -736,6 +736,17 @@ int CheckShiftKey(int32 key) {
 bool CInterfaceInputField::Keydown(int32 key) {
     if (editing == false) return false;
 
+    // the arrows are the control's under the menu cursor: with the cursor moved off the field (the right stick,
+    // the mouse) they move the cursor and the editing ends (CMenuMain::NavKey)
+    if (key == K_LEFTARROW || key == K_RIGHTARROW || key == K_UPARROW || key == K_DOWNARROW) {
+        int32 cursor_x, cursor_y;
+        DKM_NavCursor(cursor_x, cursor_y);
+        if (cursor_x < norm_x || cursor_x > norm_x + w || cursor_y < norm_y || cursor_y > norm_y + h) {
+            StopEditing();
+            return false;
+        }
+    }
+
     //check for any character that can be a character in the string.
     if (ValidStringChar(key) == true) {
         //check if shift is down and we need to convert a letter to uppercase.
@@ -2735,17 +2746,25 @@ bool CInterfaceFileBox::Keydown(int32 key)
 //	        if (!(key == K_MWHEELUP || key == K_MWHEELDOWN  || (key >= K_MOUSE1 && key <= K_MOUSE3)))
     switch (key)
     {
-    // at the first or the last file a fresh press goes on to the control that way (CMenuMain::NavKey);
-    // held, the arrow stays on the list
+    // The arrows are the list's only with the menu cursor on a file: elsewhere they move the cursor
+    // (CMenuMain::NavKey) - they went on selecting saves with the cursor on the main menu. The file above / below
+    // the cursor is selected and the cursor goes onto it. Past the first / last file a fresh press goes on to the
+    // control that way; held, the arrow stays on the list.
     case K_UPARROW:
-		if (Select(selected_file_index - 1) == false && key_repeats[key] <= 1)
-			return false;
-        return true;
-
     case K_DOWNARROW:
-		if (Select(selected_file_index + 1) == false && key_repeats[key] <= 1)
-			return false;
+    {
+        int32 cursor_x, cursor_y;
+        DKM_NavCursor(cursor_x, cursor_y);
+        const int32 row = HitTest(cursor_x, cursor_y);
+        if (row < 0)
+            return false;
+        const int32 index = top_file_index + row + ((key == K_UPARROW) ? -1 : 1);
+        if (index < 0 || index >= total_files)
+            return key_repeats[key] > 1;
+        Select(index);
+        DKM_NavCursorTo(cursor_x, top + lineHeight * (selected_file_index - top_file_index) + lineHeight / 2);
         return true;
+    }
 
     case K_PGUP:
 		scroller.Tick(-4);

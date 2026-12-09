@@ -152,6 +152,10 @@ void DKM_NavTarget(const void *owner, int32 left, int32 top, int32 right, int32 
 #define DKM_NAV_MORE_BELOW 2
 void DKM_NavListRows(const void *list, int32 left, int32 top, int32 right, int32 bottom, int32 rows, int32 shown,
                      bool more_above, bool more_below);
+// The menu cursor in normalized 640x480 menu space, and putting it somewhere: a control that keeps the arrows
+// only while the cursor is on it (CInterfaceFileBox) moves the cursor along with its selection.
+void DKM_NavCursor(int32 &norm_x, int32 &norm_y);
+void DKM_NavCursorTo(int32 norm_x, int32 norm_y);
 
 //shuts down the menu.
 void DKM_Shutdown();
