@@ -801,6 +801,47 @@ void DKM_EnterMain() {
     menu.Enter();
 }
 
+
+/*
+** Keyboard and gamepad navigation (see DKM_NavTarget in dk_menup.h): the rectangles of the controls, in normalized
+** 640x480 menu space, as they were drawn. A frame collects them (dkm_nav_drawing), the keys between frames use the
+** last whole frame's (dkm_nav_targets).
+*/
+#define DKM_NAV_MAX_TARGETS 256
+
+struct dkm_nav_target_t {
+    const void *owner;
+    int32 left, top, right, bottom;
+    dkm_nav_kind_t kind;
+};
+
+static dkm_nav_target_t dkm_nav_drawing[DKM_NAV_MAX_TARGETS];
+static int32 dkm_nav_drawing_count;
+static dkm_nav_target_t dkm_nav_targets[DKM_NAV_MAX_TARGETS];
+static int32 dkm_nav_target_count;
+
+void DKM_NavTarget(const void *owner, int32 left, int32 top, int32 right, int32 bottom, dkm_nav_kind_t kind)
+{
+    if (right <= left || bottom <= top)
+        return;
+
+    // a button gives itself as its background draws and again with its text
+    for (int32 i = 0; i < dkm_nav_drawing_count; i++) {
+        if (dkm_nav_drawing[i].owner == owner)
+            return;
+    }
+    if (dkm_nav_drawing_count >= DKM_NAV_MAX_TARGETS)
+        return;
+
+    dkm_nav_target_t &target = dkm_nav_drawing[dkm_nav_drawing_count++];
+    target.owner = owner;
+    target.left = left;
+    target.top = top;
+    target.right = right;
+    target.bottom = bottom;
+    target.kind = kind;
+}
+
 void DKM_Draw() {
     //get the elapsed time since last frame.
     int32 elapsed_time;
@@ -828,7 +869,10 @@ void DKM_Draw() {
     //animate the menu.
     menu.Animate(elapsed_time);
 	
+    dkm_nav_drawing_count = 0;
     menu.Draw();
+    memcpy(dkm_nav_targets, dkm_nav_drawing, dkm_nav_drawing_count * sizeof(dkm_nav_drawing[0]));
+    dkm_nav_target_count = dkm_nav_drawing_count;
 	
     menu.ShuttingDown(elapsed_time);
 }
@@ -1514,6 +1558,10 @@ bool CMenuMain::Keydown(int32 key)
         }
     }
 	
+    // the arrows and Enter: the keyboard's, the gamepad's d-pad / stick and A (in_sdl3.cpp)
+    if (NavKey(key) == true)
+        return true;
+
     dk_main_button selected_menu = DKMB_NONE;
 	
     switch (key)
@@ -1563,6 +1611,136 @@ bool CMenuMain::Keydown(int32 key)
     //enter the menu
     Enter(selected_menu);
 	
+    return true;
+}
+
+
+bool CMenuMain::NavKey(int32 key)
+{
+    int32 dir_x = 0, dir_y = 0;
+
+    switch (key) {
+    case K_UPARROW:
+    case K_KP_UPARROW:
+        dir_y = -1;
+        break;
+    case K_DOWNARROW:
+    case K_KP_DOWNARROW:
+        dir_y = 1;
+        break;
+    case K_LEFTARROW:
+    case K_KP_LEFTARROW:
+        dir_x = -1;
+        break;
+    case K_RIGHTARROW:
+    case K_KP_RIGHTARROW:
+        dir_x = 1;
+        break;
+    case K_ENTER:
+    case K_KP_ENTER:
+        // a click where the cursor is
+        if (CurrentlyEditingField() != NULL)
+            return false;
+        DKM_MouseDown();
+        DKM_MouseUp();
+        return true;
+    default:
+        return false;
+    }
+
+    if (CurrentlyEditingField() != NULL)
+        return false;
+
+    // the controls drawn last frame, and the main buttons (DKM_ButtonNum's rows of the column at its middle)
+    dkm_nav_target_t targets[DKM_NAV_MAX_TARGETS + DKMB_NUM_BUTTONS];
+    int32 count = 0;
+    for (int32 i = 0; i < dkm_nav_target_count; i++) {
+        targets[count++] = dkm_nav_targets[i];
+    }
+
+    const int32 column_x = (norm_button_left + norm_button_right) / 2;
+    int32 column_top, column_bottom;
+    if (DKM_ParallelogramColumn(column_x, column_top, column_bottom) == true) {
+        for (int32 b = 0; b < DKMB_NUM_BUTTONS; b++) {
+            if (sub_menu[b] == NULL || sub_menu[b]->enabled == false)
+                continue;
+            if (b == DKMB_RESUME && in_main_game() == false)
+                continue;
+            if (b == DKMB_SAVEGAME && enable_save() == false)
+                continue;
+#ifdef DM_DEMO
+            if (UsedSideButton(b) == false)
+                continue;
+#endif
+            dkm_nav_target_t &target = targets[count++];
+            target.owner = &sub_menu[b];
+            target.left = column_x - 16;
+            target.right = column_x + 16;
+            target.top = column_top + (column_bottom - column_top) * b / DKMB_NUM_BUTTONS + 1;
+            target.bottom = column_top + (column_bottom - column_top) * (b + 1) / DKMB_NUM_BUTTONS - 1;
+            target.kind = DKM_NAV_CLICK;
+        }
+    }
+
+    // the control under the cursor (the smallest, if they overlap)
+    const int32 cursor_x = DKM_MenuNormX(dkm_mouse_x);
+    const int32 cursor_y = DKM_MenuNormY(dkm_mouse_y);
+    int32 current = -1;
+    for (int32 i = 0; i < count; i++) {
+        const dkm_nav_target_t &target = targets[i];
+        if (cursor_x < target.left || cursor_x > target.right || cursor_y < target.top || cursor_y > target.bottom)
+            continue;
+        if (current < 0 || (target.right - target.left) * (target.bottom - target.top) <
+                           (targets[current].right - targets[current].left) * (targets[current].bottom - targets[current].top))
+            current = i;
+    }
+
+    // left / right on a slider move its tab: a click there, as a mouse would (the sub-menu applies it on MouseUp)
+    if (current >= 0 && targets[current].kind == DKM_NAV_SLIDER && dir_x != 0) {
+        const CInterfaceSlider *slider = (const CInterfaceSlider *)targets[current].owner;
+        const int32 x = slider->NavStepX(dir_x);
+        const int32 y = (targets[current].top + targets[current].bottom) / 2;
+        MouseDown(x, y);
+        MouseUp(x, y);
+        MousePos(cursor_x, cursor_y);
+        return true;
+    }
+
+    // the nearest control that way: how far along, plus twice how far off to the side
+    int32 from_x = cursor_x, from_y = cursor_y;
+    if (current >= 0) {
+        from_x = (targets[current].left + targets[current].right) / 2;
+        from_y = (targets[current].top + targets[current].bottom) / 2;
+    }
+
+    int32 best = -1;
+    int32 best_cost = 0;
+    for (int32 i = 0; i < count; i++) {
+        if (i == current)
+            continue;
+        const dkm_nav_target_t &target = targets[i];
+        const int32 x = (target.left + target.right) / 2;
+        const int32 y = (target.top + target.bottom) / 2;
+        const int32 along = (dir_x != 0) ? (x - from_x) * dir_x : (y - from_y) * dir_y;
+        if (along <= 2)
+            continue;
+        int32 side;
+        if (dir_x != 0)
+            side = (from_y < target.top) ? target.top - from_y : ((from_y > target.bottom) ? from_y - target.bottom : 0);
+        else
+            side = (from_x < target.left) ? target.left - from_x : ((from_x > target.right) ? from_x - target.right : 0);
+        const int32 cost = along + 2 * side;
+        if (best < 0 || cost < best_cost) {
+            best = i;
+            best_cost = cost;
+        }
+    }
+
+    // nothing further that way: the key stays here all the same (not a hotkey)
+    if (best >= 0) {
+        const dkm_nav_target_t &target = targets[best];
+        DKM_MousePos(DKM_MenuScreenX((target.left + target.right) / 2), DKM_MenuScreenY((target.top + target.bottom) / 2));
+    }
     return true;
 }
 

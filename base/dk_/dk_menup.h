@@ -139,6 +139,13 @@ extern void *button_font;         //the button graphic font.
 void DKM_DrawString(int32 norm_x, int32 norm_y, const char *str, void *font, bool center, bool hilighted, float alpha = 0.0);
 void DKM_DrawString(int32 norm_x, int32 norm_y, const char *str, int32 norm_max_pixel_width, bool bright);
 
+// Keyboard and gamepad navigation (dk_menu.cpp, CMenuMain::NavKey). The menus were mouse-only (letters for the main
+// buttons): the arrows, the gamepad's d-pad and stick (in_sdl3.cpp sends them as arrows in the menus) did nothing.
+// The controls give their rectangles as they draw, every frame; an arrow puts the menu cursor on the nearest one
+// that way (the hover highlight shows it), Enter / A clicks there, left / right move a slider under the cursor.
+enum dkm_nav_kind_t { DKM_NAV_CLICK, DKM_NAV_SLIDER };
+void DKM_NavTarget(const void *owner, int32 left, int32 top, int32 right, int32 bottom, dkm_nav_kind_t kind);
+
 //shuts down the menu.
 void DKM_Shutdown();
 
@@ -416,6 +423,9 @@ class CMenuMain : public CMenu {
     virtual bool MouseUp(int32 norm_x, int32 norm_y);
     virtual bool Keydown(int32 key);
     virtual bool Keyup(int32 key);
+
+    // an arrow or Enter the sub-menu did not take: the cursor to a control, a click (see DKM_NavTarget)
+    bool NavKey(int32 key);
 
     void ShuttingDown(int32 elapsed_time);
 

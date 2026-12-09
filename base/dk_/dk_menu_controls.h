@@ -295,6 +295,8 @@ public:
     float Position();
     //sets the position of the slider.
     void Position(float pos);
+    //the x a click sets the tab a step further at (keyboard / gamepad: CMenuMain::NavKey)
+    int32 NavStepX(int32 direction) const;
 };
 
 class CInterfaceScrollbar : public CInterfaceControl {

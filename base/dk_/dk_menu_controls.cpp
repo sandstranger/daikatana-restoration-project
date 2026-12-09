@@ -268,6 +268,8 @@ bool CInterfaceButton::MouseDown(int32 norm_x, int32 norm_y) {
 }
 
 void CInterfaceButton::DrawForeground() {
+    if (enabled == true)
+        DKM_NavTarget(this, norm_x, norm_y, norm_x + w, norm_y + h, DKM_NAV_CLICK);
     //check if we should use the normal or bright font.
     if (enabled == true && (IsDown() == true || under_cursor == true)) {
         //use the bright font.
@@ -282,6 +284,9 @@ void CInterfaceButton::DrawForeground() {
 }
 
 void CInterfaceButton::DrawBackground() {
+    // (a picker draws only the background of its arrow buttons)
+    if (enabled == true)
+        DKM_NavTarget(this, norm_x, norm_y, norm_x + w, norm_y + h, DKM_NAV_CLICK);
     if (font_buttons == NULL) return;
 
     //get the height of each piece of the button graphic.
@@ -373,6 +378,9 @@ void CInterfaceButtonRadio::Check(bool on) {
 
 void CInterfaceButtonRadio::DrawForeground()
 {
+    if (enabled == true)
+        DKM_NavTarget(this, norm_x, norm_y, norm_x + ((hit_width > w) ? hit_width : w), norm_y + h, DKM_NAV_CLICK);
+
     //draw the circle.  Match the normal menu-button hover behavior so the
     //control visibly lights up while the mouse is over it.
     if (checked == true)
@@ -539,6 +547,7 @@ bool CInterfaceInputField::MouseUp(int32 norm_x, int32 norm_y) {
 }
 
 void CInterfaceInputField::DrawForeground() {
+    DKM_NavTarget(this, norm_x, norm_y, norm_x + w, norm_y + h, DKM_NAV_CLICK);
     if (font_normal == NULL || font_bright == NULL) return;
 
     //check if we are editing the text 
@@ -1184,7 +1193,19 @@ void CInterfaceSlider::Position(float pos) {
     bound_max(position, steps - 1);
 }
 
+int32 CInterfaceSlider::NavStepX(int32 direction) const {
+    //a press moves about a twentieth of the range: one step on the short sliders
+    int32 step = (steps - 1) / 20;
+    bound_min(step, 1);
+    int32 tick = position + (direction < 0 ? -step : step);
+    bound_min(tick, 0);
+    bound_max(tick, steps - 1);
+    //MousePos turns x into tick (x - norm_x) / w * steps: the middle of that tick's span
+    return norm_x + int32((tick + 0.5f) * w / steps);
+}
+
 void CInterfaceSlider::DrawForeground() {
+    DKM_NavTarget(this, norm_x, norm_y, norm_x + w, norm_y + h, DKM_NAV_SLIDER);
     if (button_font == NULL) return;
 
     //compute the position of the tab.
@@ -2618,6 +2639,9 @@ void CInterfaceFileBox::DrawFileLines()
 		}
 		else
 		{
+			// each line a target of its own (HitTest's rows; the owner just has to differ per line)
+			DKM_NavTarget((const char *)this + 1 + i, left, top + lineHeight * i, right - SCROLL_WIDTH,
+				top + lineHeight * (i + 1), DKM_NAV_CLICK);
 			FileLine(i,hilighted,file_list[index].comment,file_list[index].field1,file_list[index].field2);
 		}
 	}

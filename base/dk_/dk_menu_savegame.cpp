@@ -444,7 +444,7 @@ bool CMenuSubSavegame::Keydown(int32 key)
 {
 	if (files.Keydown(key))
 	{
-//		RetrieveData();
+		RetrieveData();	// the slot picked with the arrows is the one Save writes (it stayed the clicked one)
 		return true;
 	}
 
