@@ -3249,6 +3249,25 @@ void SCR_DrawStats(void)
 	}
 
 
+	// The HUDs follow viewsize whoever set it, as sizeup / sizedown fade them: the Video menu's Screen Size slider,
+	// the console and a config only set the cvar. A status bar gone at 120 (or at a level loaded there) stayed
+	// gone with the slider back below it, the skills and the weapons with it.
+	{
+		static float last_viewsize = -1.0f;
+		if (scr_viewsize->value != last_viewsize)
+		{
+			last_viewsize = scr_viewsize->value;
+			check_weapon_hud();
+			if (scr_viewsize->value < SCR_VIEWSIZE_NOSTATUS)
+				status_hud.direction = 1;          // fade in
+			else if (!override_showhuds)
+			{
+				status_hud.direction = -1;         // fade out
+				status_hud.fade_time = cl.time;
+			}
+		}
+	}
+
 	SCR_HUDBegin();
 
 	// update hud settings
