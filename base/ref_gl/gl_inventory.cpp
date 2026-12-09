@@ -43,10 +43,10 @@ static float InventoryHUDScale(void)
 	hud_scale_cvar = ri.Cvar_Get("hud_scale", "1.00", CVAR_ARCHIVE);
 	user_scale = hud_scale_cvar ? hud_scale_cvar->value : 1.0f;
 	if (user_scale < 1.00f) user_scale = 1.00f;
-	if (user_scale > 3.00f) user_scale = 3.00f;
+	if (user_scale > HUD_SCALE_MAX) user_scale = HUD_SCALE_MAX;
 
 	/* vid is already the physical display size.  HUD scaling here is
-	   strictly the user-selected 100..300 percent factor. */
+	   strictly the user-selected factor (100% to HUD_SCALE_MAX). */
 	return user_scale;
 }
 

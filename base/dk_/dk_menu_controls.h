@@ -90,6 +90,9 @@ protected:
     //false if the button is disabled.
     bool enabled;
 
+    //false for a picker's toenails (NavTargetOff)
+    bool nav_target;
+
     void Up();
     void Down();
 
@@ -98,6 +101,8 @@ protected:
 public:
     //sets the button's enabled/disabled state.
     void Enable(bool enabled);
+    //a picker's toenail: no stop of the keyboard / gamepad cursor (the picker is: CMenuMain::NavKey)
+    void NavTargetOff() { nav_target = false; }
 
     bool IsDown();
     bool IsUnderCursor();
@@ -430,6 +435,10 @@ public:
     bool IsMouseOver();
 
     void SetCurrentString(int32 num);
+
+    //the point a click steps the choice that way at (its toenail; keyboard / gamepad: CMenuMain::NavKey),
+    //false at that end
+    bool NavStepPoint(int32 direction, int32 &x, int32 &y);
 
 };
 

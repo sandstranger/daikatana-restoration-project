@@ -142,8 +142,9 @@ void DKM_DrawString(int32 norm_x, int32 norm_y, const char *str, int32 norm_max_
 // Keyboard and gamepad navigation (dk_menu.cpp, CMenuMain::NavKey). The menus were mouse-only (letters for the main
 // buttons): the arrows, the gamepad's d-pad and stick (in_sdl3.cpp sends them as arrows in the menus) did nothing.
 // The controls give their rectangles as they draw, every frame; an arrow puts the menu cursor on the nearest one
-// that way (the hover highlight shows it), Enter / A clicks there, left / right move a slider under the cursor.
-enum dkm_nav_kind_t { DKM_NAV_CLICK, DKM_NAV_SLIDER };
+// that way (the hover highlight shows it), Enter / A clicks there, left / right move a slider under the cursor
+// or step a picker's choice (a whole picker is one stop, its toenails are the mouse's).
+enum dkm_nav_kind_t { DKM_NAV_CLICK, DKM_NAV_SLIDER, DKM_NAV_PICKER };
 void DKM_NavTarget(const void *owner, int32 left, int32 top, int32 right, int32 bottom, dkm_nav_kind_t kind);
 // A list a sub-menu draws itself (no controls of its own): its rows as list_box_hit_test splits left..right,
 // top..bottom into rows, the first shown of them holding items, clicked as the mouse would. Up on the first row

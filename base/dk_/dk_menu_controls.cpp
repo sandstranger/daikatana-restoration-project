@@ -91,6 +91,7 @@ CInterfaceButton::CInterfaceButton() {
     is_down = false;
 
     enabled = true;
+    nav_target = true;
 }
 
 CInterfaceButton::~CInterfaceButton() {
@@ -268,7 +269,7 @@ bool CInterfaceButton::MouseDown(int32 norm_x, int32 norm_y) {
 }
 
 void CInterfaceButton::DrawForeground() {
-    if (enabled == true)
+    if (enabled == true && nav_target == true)
         DKM_NavTarget(this, norm_x, norm_y, norm_x + w, norm_y + h, DKM_NAV_CLICK);
     //check if we should use the normal or bright font.
     if (enabled == true && (IsDown() == true || under_cursor == true)) {
@@ -284,8 +285,7 @@ void CInterfaceButton::DrawForeground() {
 }
 
 void CInterfaceButton::DrawBackground() {
-    // (a picker draws only the background of its arrow buttons)
-    if (enabled == true)
+    if (enabled == true && nav_target == true)
         DKM_NavTarget(this, norm_x, norm_y, norm_x + w, norm_y + h, DKM_NAV_CLICK);
     if (font_buttons == NULL) return;
 
@@ -1498,6 +1498,10 @@ void CInterfacePicker::Init(int32 norm_x, int32 norm_y, int32 w, void *font_norm
     //right_button.SetText(TRIARROW_RIGHT_STRING, true);
 		right_button.SetText(ARROW_RIGHT_STRING, true);
 
+    //the picker is the keyboard / gamepad cursor's stop, its toenails are the mouse's
+    left_button.NavTargetOff();
+    right_button.NavTargetOff();
+
     EnableScrollButtons();
 }
 
@@ -1533,6 +1537,10 @@ void CInterfacePicker::DrawForeground() {
     if (title == true) {
         button_top += PICKER_TITLE_HEIGHT;
     }
+
+    //the keyboard / gamepad cursor's stop: left / right step the choice (CMenuMain::NavKey)
+    if (enabled)
+        DKM_NavTarget(this, norm_x, button_top, norm_x + w, button_top + h, DKM_NAV_PICKER);
 
     //draw the left button background.
     left_button.DrawBackground();
@@ -1675,6 +1683,21 @@ void CInterfacePicker::SetCurrentString(int32 num) {
 
     //enable/disable the scroll toenails as necessary.
     EnableScrollButtons();
+}
+
+bool CInterfacePicker::NavStepPoint(int32 direction, int32 &x, int32 &y) {
+    if (!enabled) return false;
+    if ((direction < 0) ? (current_string <= 0) : (current_string >= strings.Num() - 1)) return false;
+
+    int32 top = norm_y;
+    if (title == true) {
+        top += PICKER_TITLE_HEIGHT;
+    }
+
+    //the middle of that toenail (Init: the left one at norm_x, the right one toenail_width from the right)
+    x = (direction < 0) ? norm_x + toenail_width / 2 : norm_x + w - toenail_width + toenail_width / 2;
+    y = top + h / 2;
+    return true;
 }
 
 void CInterfacePicker::EnableScrollButtons() {

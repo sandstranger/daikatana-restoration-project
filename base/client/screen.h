@@ -19,6 +19,7 @@ typedef struct statusLayout_s {
 
 void	SCR_Init (void);
 void  SCR_InitVars(void);
+float SCR_HUDUserScale(void);	// hud_scale, 1..HUD_SCALE_MAX
 
 void	SCR_UpdateScreen (void);
 

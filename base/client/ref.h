@@ -68,6 +68,10 @@ typedef enum {
 #define DSFLAG_CLAMP		0x00000800		// clamp 2D picture texture edges
 #define DSFLAG_NO_N64FILTER	0x00010000		// do not use the N64 texture filter
 
+// hud_scale's top (Options: HUD Scale, 100% up): the HUD's pictures, the crosshair and the menus' cursor at their
+// pixel size times it
+#define HUD_SCALE_MAX		6.00f
+
 typedef struct __DRAWSTRUCT
 {
 	int		nFlags;			// flags for drawing options

@@ -134,17 +134,20 @@
 
 extern cvar_t *statusbar_alpha;
 
+// the picker's top, in percent (10% steps from 100%)
+#define OPTIONS_HUD_SCALE_MAX_PERCENT ((int32)(HUD_SCALE_MAX * 100.0f + 0.5f))
+
 static int OptionsHUDScaleIndex(int32 value)
 {
 	if (value < 100) return 0;
-	if (value > 300) value = 300;
+	if (value > OPTIONS_HUD_SCALE_MAX_PERCENT) value = OPTIONS_HUD_SCALE_MAX_PERCENT;
 	return (value - 100) / 10;
 }
 
 static int32 OptionsHUDScaleValue(int index)
 {
 	if (index < 0) index = 0;
-	if (index > 20) index = 20;
+	if (index > (OPTIONS_HUD_SCALE_MAX_PERCENT - 100) / 10) index = (OPTIONS_HUD_SCALE_MAX_PERCENT - 100) / 10;
 	return 100 + index * 10;
 }
 
@@ -160,7 +163,7 @@ CMenuSubOptions::CMenuSubOptions()
     crosshair_picker.AddString("4");
 
     hud_scale_picker.AddString("100%");
-    for (int32 i = 110; i <= 300; i += 10)
+    for (int32 i = 110; i <= OPTIONS_HUD_SCALE_MAX_PERCENT; i += 10)
     {
         buffer64 hudScaleText("%d%%", i);
         hud_scale_picker.AddString(hudScaleText);

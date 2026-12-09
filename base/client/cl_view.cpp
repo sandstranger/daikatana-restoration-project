@@ -1135,11 +1135,19 @@ void SCR_DrawCrosshair (void)
 
 //==================================
 // consolidation change: SCG 3-11-99
+		// at the HUD's scale (HUD Scale): its pixel size was all it had, a speck on a phone's screen
+		const float scale = SCR_HUDUserScale();
 		DRAWSTRUCT drawStruct;
 		drawStruct.nFlags = DSFLAG_BLEND | DSFLAG_NO_N64FILTER;
+		if (scale > 1.001f)
+		{
+			drawStruct.nFlags |= DSFLAG_SCALE | DSFLAG_NOMIP | DSFLAG_CLAMP;
+			drawStruct.fScaleX = scale;
+			drawStruct.fScaleY = scale;
+		}
 		drawStruct.pImage = re.RegisterPic( ch1->pic, NULL, NULL, RESOURCE_GLOBAL );
-		drawStruct.nXPos = scr_vrect.x + ( ( scr_vrect.width - ch1->width ) >> 1 ) + xofs;
-		drawStruct.nYPos = scr_vrect.y + ( ( scr_vrect.height - ch1->height ) >> 1 ) + yofs;
+		drawStruct.nXPos = scr_vrect.x + (int)( ( scr_vrect.width - ch1->width * scale ) * 0.5f ) + xofs;
+		drawStruct.nYPos = scr_vrect.y + (int)( ( scr_vrect.height - ch1->height * scale ) * 0.5f ) + yofs;
 		re.DrawPic( drawStruct );
 
    if (ch2)
@@ -1148,8 +1156,8 @@ void SCR_DrawCrosshair (void)
 //                  scr_vrect.y + ((scr_vrect.height - ch2->height)>>1),
 //                  ch2->pic, RESOURCE_GLOBAL);
 		drawStruct.pImage = re.RegisterPic( ch2->pic, NULL, NULL, RESOURCE_GLOBAL );
-		drawStruct.nXPos = scr_vrect.x + ((scr_vrect.width - ch2->width)>>1);
-		drawStruct.nYPos = scr_vrect.y + ((scr_vrect.height - ch2->height)>>1);
+		drawStruct.nXPos = scr_vrect.x + (int)((scr_vrect.width - ch2->width * scale) * 0.5f);
+		drawStruct.nYPos = scr_vrect.y + (int)((scr_vrect.height - ch2->height * scale) * 0.5f);
 		re.DrawPic( drawStruct );
 // consolidation change: SCG 3-11-99
 //==================================

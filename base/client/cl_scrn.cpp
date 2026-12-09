@@ -2538,12 +2538,18 @@ static void SCR_HelpLine2(const char *str)
 	SCR_HUDDrawString(drawStruct);
 }
 
-static void SCR_HUDBegin(void)
+float SCR_HUDUserScale(void)
 {
 	float user_scale = hud_scale ? hud_scale->value : 1.0f;
 
 	if (user_scale < 1.00f) user_scale = 1.00f;
-	if (user_scale > 3.00f) user_scale = 3.00f;
+	if (user_scale > HUD_SCALE_MAX) user_scale = HUD_SCALE_MAX;
+	return user_scale;
+}
+
+static void SCR_HUDBegin(void)
+{
+	float user_scale = SCR_HUDUserScale();
 
 	/* viddef is already in physical pixels.  Do not apply the
 	   640x480-to-display scale a second time. */

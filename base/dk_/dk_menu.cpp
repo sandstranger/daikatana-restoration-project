@@ -1438,10 +1438,12 @@ void CMenuMain::Draw() {
     //draw the cursor.
 	drawStruct.pImage = re.RegisterPic( bitmaps[dk_interface_bmp(DKB_CURSOR_00 + cursor)].name, NULL, NULL, RESOURCE_INTERFACE );
 	drawStruct.nFlags = DSFLAG_BLEND | DSFLAG_SCALE | DSFLAG_NO_N64FILTER;
-	drawStruct.nXPos = dkm_mouse_x - (int32)(cursor_offset_x * DKM_MenuScale());
-	drawStruct.nYPos = dkm_mouse_y - (int32)(cursor_offset_y * DKM_MenuScale());
-	drawStruct.fScaleX = DKM_MenuScale();
-	drawStruct.fScaleY = DKM_MenuScale();
+	// the menu's scale, larger with the HUD's (HUD Scale: its pixel size times it): it was a speck on a phone
+	const float cursor_scale = (SCR_HUDUserScale() > DKM_MenuScale()) ? SCR_HUDUserScale() : DKM_MenuScale();
+	drawStruct.nXPos = dkm_mouse_x - (int32)(cursor_offset_x * cursor_scale);
+	drawStruct.nYPos = dkm_mouse_y - (int32)(cursor_offset_y * cursor_scale);
+	drawStruct.fScaleX = cursor_scale;
+	drawStruct.fScaleY = cursor_scale;
 	re.DrawPic( drawStruct );
 
 	// Draw the retail 1.2 version marker in the same logical location as
@@ -1764,6 +1766,20 @@ bool CMenuMain::NavKey(int32 key)
         MouseUp(x, y);
         MousePos(cursor_x, cursor_y);
         return true;
+    }
+
+    // left / right on a picker step its choice: a click on that toenail (the sub-menu applies it on MouseUp);
+    // at its end a fresh press goes on to the next control that way, as from a slider
+    if (current >= 0 && targets[current].kind == DKM_NAV_PICKER && dir_x != 0) {
+        int32 x, y;
+        if (((CInterfacePicker *)targets[current].owner)->NavStepPoint(dir_x, x, y) == true) {
+            MouseDown(x, y);
+            MouseUp(x, y);
+            MousePos(cursor_x, cursor_y);
+            return true;
+        }
+        if (key_repeats[key] > 1)
+            return true;
     }
 
     // the nearest control that way: how far along, plus twice how far off to the side
