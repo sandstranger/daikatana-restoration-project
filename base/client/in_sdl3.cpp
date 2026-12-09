@@ -1068,8 +1068,13 @@ static void IN_StartupMouse(void)
     mouse_buttons = 3;
 }
 
+/* The menus' cursor follows the mouse when the mouse moves. It was put under the mouse every frame: the arrows,
+ * the d-pad, the left stick (CMenuMain::NavKey) and the right stick (IN_GamepadMenuCursor) moved it and the next
+ * frame took it back - nothing seemed to move. */
 static void IN_MouseMoveMenu(void)
 {
+    static float last_x = -1.0f;
+    static float last_y = -1.0f;
     float x;
     float y;
 
@@ -1077,6 +1082,10 @@ static void IN_MouseMoveMenu(void)
         return;
 
     SDL_GetMouseState(&x, &y);
+    if (x == last_x && y == last_y)
+        return;
+    last_x = x;
+    last_y = y;
     DKM_MousePos((int)x, (int)y);
 }
 

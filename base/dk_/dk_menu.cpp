@@ -1736,6 +1736,20 @@ bool CMenuMain::NavKey(int32 key)
         }
     }
 
+    // the cursor on no control (where a touch or the mouse left it, a corner) and nothing that way: the nearest one
+    if (best < 0 && current < 0) {
+        int32 best_distance = 0;
+        for (int32 i = 0; i < count; i++) {
+            const int32 dx = (targets[i].left + targets[i].right) / 2 - cursor_x;
+            const int32 dy = (targets[i].top + targets[i].bottom) / 2 - cursor_y;
+            const int32 distance = dx * dx + dy * dy;
+            if (best < 0 || distance < best_distance) {
+                best = i;
+                best_distance = distance;
+            }
+        }
+    }
+
     // nothing further that way: the key stays here all the same (not a hotkey)
     if (best >= 0) {
         const dkm_nav_target_t &target = targets[best];
