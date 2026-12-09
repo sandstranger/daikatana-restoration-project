@@ -46,6 +46,10 @@ every frame and only read on the java side's thread.
 static std::atomic<int> g_showScreenControls{0};
 static std::atomic<int> g_invokeMouseButtonsEvents{1};
 static std::atomic<int> g_mouseCursorCanBeDrawn{0};
+static std::atomic<int> g_attackButtonIsEnter{0};
+
+class CInterfaceInputField;
+CInterfaceInputField *CurrentlyEditingField();	// dk_menu_controls.cpp
 
 static void Sys_UpdateLauncherQueries(void)
 {
@@ -57,6 +61,12 @@ static void Sys_UpdateLauncherQueries(void)
     g_invokeMouseButtonsEvents.store(inGame ? 0 : 1, std::memory_order_relaxed);
     // the launcher's own cursor (its "show mouse cursor" option) over the menus, which the mouse drives
     g_mouseCursorCanBeDrawn.store(cls.key_dest == key_menu ? 1 : 0, std::memory_order_relaxed);
+    // the on-screen fire button sends Enter while text is typed - the console, the chat line, a menu's text
+    // field: it was Ctrl there (the game's attack) or the left mouse button (the menus' click), nothing sent
+    // the line
+    const bool typing = cls.key_dest == key_console || cls.key_dest == key_message ||
+                        (cls.key_dest == key_menu && CurrentlyEditingField() != NULL);
+    g_attackButtonIsEnter.store(typing ? 1 : 0, std::memory_order_relaxed);
 }
 
 // The answers are ints: JNA reads a java 'boolean' result as a 32 bit int, of a C 'bool' only the low byte is
@@ -78,6 +88,12 @@ __attribute__((used)) __attribute__((visibility("default")))
 int MouseCursorCanBeDrawn(void)
 {
     return g_mouseCursorCanBeDrawn.load(std::memory_order_relaxed);
+}
+
+__attribute__((used)) __attribute__((visibility("default")))
+int AttackButtonIsEnter(void)
+{
+    return g_attackButtonIsEnter.load(std::memory_order_relaxed);
 }
 
 // SDL3 re-reads its game controller list itself when one is connected
