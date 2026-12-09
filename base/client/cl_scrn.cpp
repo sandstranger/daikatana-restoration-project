@@ -432,6 +432,51 @@ void SCR_CenterPrint (char *str, float msg_time, bool bmotd)
 }
 
 int scr_centerstring_bottom;
+/*
+	Texts drawn with their own font mid-screen - subtitles, center prints, the server's message, the players'
+	names - at the HUD's scale (HUD Scale), as the HUD and the crosshair: the font's pixels were a speck on a
+	phone, in the cinematics most of all. Less if the widest line would not fit the screen.
+*/
+float SCR_TextScale(int widest)
+{
+	float scale = SCR_HUDUserScale();
+	if (widest > 0 && widest * scale > viddef.width * 0.95f)
+		scale = viddef.width * 0.95f / widest;
+	return (scale < 1.0f) ? 1.0f : scale;
+}
+
+void SCR_TextScaleDraw(DRAWSTRUCT &drawStruct, float scale)
+{
+	if (scale > 1.001f)
+	{
+		drawStruct.nFlags |= DSFLAG_SCALE | DSFLAG_NOMIP;
+		drawStruct.fScaleX = scale;
+		drawStruct.fScaleY = scale;
+	}
+}
+
+// the widest of a text's lines, in the font's pixels
+int SCR_TextWidestLine(const char *text, void *font)
+{
+	int widest = 0;
+	while (*text)
+	{
+		int count = 0;
+		while (text[count] && text[count] != '\n')
+			count++;
+		if (count > 0)
+		{
+			const int width = re.StringWidth(text, font, count);
+			if (width > widest)
+				widest = width;
+		}
+		text += count;
+		if (*text == '\n')
+			text++;
+	}
+	return widest;
+}
+
 void SCR_DrawCenterString(void)
 {
 	char* start;
@@ -450,6 +495,7 @@ void SCR_DrawCenterString(void)
 
 	//scr_erase_center = 0;
 	start = scr_centerstring;
+	const float scale = SCR_TextScale(SCR_TextWidestLine(scr_centerstring, scr_centerFont));
 
 	if (scr_center_lines <= 4)
 		y = viddef.height * 0.35;
@@ -463,7 +509,7 @@ void SCR_DrawCenterString(void)
 	{
 		charcount = 0;
 		// scan the width of the line
-		for (l = 0, pixelWidth = 0; l < 80 && pixelWidth < viddef.width; l++, pixelWidth += charWidth)
+		for (l = 0, pixelWidth = 0; l < 80 && pixelWidth * scale < viddef.width; l++, pixelWidth += charWidth)
 		{
 			if (start[l] == '\n' || !start[l])
 				break;
@@ -473,7 +519,7 @@ void SCR_DrawCenterString(void)
 		}
 
 		//		pixelWidth = re.StringWidth (start, scr_centerFont, l);
-		x = (viddef.width - pixelWidth) >> 1;
+		x = (viddef.width - (int)(pixelWidth * scale)) >> 1;
 
 		SCR_AddDirtyPoint(x, y);
 
@@ -490,6 +536,7 @@ void SCR_DrawCenterString(void)
 		oldbreakchar = start[charcount];
 		start[charcount] = NULL;
 		drawStruct.nFlags = DSFLAG_BLEND;
+		SCR_TextScaleDraw(drawStruct, scale);
 		drawStruct.szString = start;
 		drawStruct.nXPos = x;
 		drawStruct.nYPos = y;
@@ -550,7 +597,7 @@ void SCR_DrawCenterString(void)
 
 		SCR_AddDirtyPoint(x, y + scr_font_height);
 
-		y += scr_font_height;
+		y += (int)(scr_font_height * scale);
 
 		/*		while (*start && *start != '\n')
 					start++;*/
@@ -586,6 +633,7 @@ void SCR_DrawMotdString (void)
 	remaining = 9999;
 	
 	start = scr_motd;
+	const float scale = SCR_TextScale(SCR_TextWidestLine(scr_motd, scr_centerFont));
 	
 	y = viddef.height / 2; 
 
@@ -595,7 +643,7 @@ void SCR_DrawMotdString (void)
 	{
 		charcount = 0;
 		// scan the width of the line
-		for (l = 0, pixelWidth = 0; l < 80 && pixelWidth < viddef.width; l++, pixelWidth += charWidth)
+		for (l = 0, pixelWidth = 0; l < 80 && pixelWidth * scale < viddef.width; l++, pixelWidth += charWidth)
 		{
 			if (start[l] == '\n' || !start[l])
 				break;
@@ -621,13 +669,14 @@ void SCR_DrawMotdString (void)
 		}
 		
 		//		pixelWidth = re.StringWidth (start, scr_centerFont, l);
-		x = (viddef.width - pixelWidth) >> 1;
+		x = (viddef.width - (int)(pixelWidth * scale)) >> 1;
 		
 		SCR_AddDirtyPoint (x, y);
 		
 		oldbreakchar = start[charcount];
 		start[charcount] = NULL;
 		drawStruct.nFlags = DSFLAG_BLEND;
+		SCR_TextScaleDraw(drawStruct, scale);
 		drawStruct.szString = start;
 		drawStruct.nXPos = x;
 		drawStruct.nYPos = y;
@@ -679,7 +728,7 @@ void SCR_DrawMotdString (void)
 		
 		SCR_AddDirtyPoint (x, y + scr_font_height);
 		
-		y += scr_font_height;
+		y += (int)(scr_font_height * scale);
 		
 		start[charcount] = oldbreakchar;
 		start += charcount;
@@ -791,6 +840,7 @@ void SCR_DrawSubtitleString(void)
 
 	// copy original subtitle string, and tokenize this copied string
 	strncpy(tokenized_str, scr_subtitle_str, sizeof(scr_subtitle_str) - 1);
+	tokenized_str[sizeof(tokenized_str) - 1] = '\0';
 
 
 	// base x coords on cinematic subtitle or in-game subtitle
@@ -811,14 +861,27 @@ void SCR_DrawSubtitleString(void)
 
 
 
+	// at the HUD's scale (SCR_TextScale); the lines grow down from y: the last one stays on the screen
+	const float scale = SCR_TextScale(SCR_TextWidestLine(tokenized_str, subtitle_font));
+	const int line_height = (int)(scr_subtitle_font_height * scale);
+	int lines = 1;
+	for (const char *s = tokenized_str; *s; s++)
+	{
+		if (*s == '\n' && s[1] != '\0')
+			lines++;
+	}
+	if (y + lines * line_height > viddef.height - line_height / 2)
+		y = viddef.height - lines * line_height - line_height / 2;
+
 	drawStruct.nFlags = DSFLAG_BLEND | DSFLAG_NO_N64FILTER;  // note: no alpha here
+	SCR_TextScaleDraw(drawStruct, scale);
 	drawStruct.pImage = subtitle_font;
 
 	token = strtok(tokenized_str, "\n"); // search for linebreak
 
 	while (token != NULL)
 	{
-		x = (viddef.width - re.StringWidth(token, subtitle_font, -1)) >> 1;
+		x = (viddef.width - (int)(re.StringWidth(token, subtitle_font, -1) * scale)) >> 1;
 
 		drawStruct.szString = token;
 		drawStruct.nXPos = x;
@@ -826,7 +889,7 @@ void SCR_DrawSubtitleString(void)
 
 		re.DrawString(drawStruct); // draw the string
 
-		y += scr_subtitle_font_height;
+		y += line_height;
 
 		token = strtok(NULL, "\n");
 	}

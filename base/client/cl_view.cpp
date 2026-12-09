@@ -993,6 +993,15 @@ void V_CheckAutoAim()
    }
 }
 
+// the name at the HUD's scale (SCR_TextScale), centred
+static void V_PlayerNameScale(DRAWSTRUCT &drawStruct)
+{
+	const int width = re.StringWidth(display_name, aim_font, -1);
+	const float scale = SCR_TextScale(width);
+	SCR_TextScaleDraw(drawStruct, scale);
+	drawStruct.nXPos = (int)(cl.refdef.width * 0.5f - width * scale * 0.5f);
+}
+
 void V_PlayerID()
 {
 	// no player id in coop!
@@ -1032,7 +1041,7 @@ void V_PlayerID()
 				
 				drawStruct.nFlags = DSFLAG_BLEND | DSFLAG_NO_N64FILTER;
 				drawStruct.szString = display_name;
-				drawStruct.nXPos = display_name_x;
+				V_PlayerNameScale(drawStruct);
 				drawStruct.nYPos = display_name_y;
 				drawStruct.pImage = aim_font;
 				re.DrawString( drawStruct );
@@ -1045,7 +1054,7 @@ void V_PlayerID()
 			{
 				drawStruct.nFlags = DSFLAG_BLEND | DSFLAG_NO_N64FILTER;
 				drawStruct.szString = display_name;
-				drawStruct.nXPos = display_name_x;
+				V_PlayerNameScale(drawStruct);
 				drawStruct.nYPos = display_name_y;
 				drawStruct.pImage = aim_font;
 				re.DrawString( drawStruct );
@@ -1060,7 +1069,7 @@ void V_PlayerID()
 		{
 			drawStruct.nFlags = DSFLAG_BLEND | DSFLAG_NO_N64FILTER;
 			drawStruct.szString = display_name;
-			drawStruct.nXPos = display_name_x;
+			V_PlayerNameScale(drawStruct);
 			drawStruct.nYPos = display_name_y;
 			drawStruct.pImage = aim_font;
 			re.DrawString( drawStruct );

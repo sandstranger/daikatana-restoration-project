@@ -20,6 +20,10 @@ typedef struct statusLayout_s {
 void	SCR_Init (void);
 void  SCR_InitVars(void);
 float SCR_HUDUserScale(void);	// hud_scale, 1..HUD_SCALE_MAX
+// texts drawn with their own font mid-screen (subtitles, center prints, names) at the HUD's scale: cl_scrn.cpp
+float SCR_TextScale(int widest);
+void  SCR_TextScaleDraw(struct __DRAWSTRUCT &drawStruct, float scale);
+int   SCR_TextWidestLine(const char *text, void *font);
 
 void	SCR_UpdateScreen (void);
 
