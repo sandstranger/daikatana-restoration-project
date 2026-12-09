@@ -618,6 +618,11 @@ void DKM_MouseMove(int32 mx, int32 my) {
     DKM_NewMousePos();
 }
 
+void DKM_GetMousePos(int *screen_x, int *screen_y) {
+    *screen_x = dkm_mouse_x;
+    *screen_y = dkm_mouse_y;
+}
+
 void DKM_MousePos(int32 screen_x, int32 screen_y) {
     dkm_mouse_x = screen_x;
     dkm_mouse_y = screen_y;

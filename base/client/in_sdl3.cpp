@@ -1070,7 +1070,10 @@ static void IN_StartupMouse(void)
 
 /* The menus' cursor follows the mouse when the mouse moves. It was put under the mouse every frame: the arrows,
  * the d-pad, the left stick (CMenuMain::NavKey) and the right stick (IN_GamepadMenuCursor) moved it and the next
- * frame took it back - nothing seemed to move. */
+ * frame took it back - nothing seemed to move.
+ * When they move it, SDL's mouse goes there: a mouse button that SDL presses where its mouse is (the launcher's
+ * on-screen fire button in the menus, SDL_SendVirtualMouseButton) clicks where the cursor is, not where the last
+ * touch was (each button event puts the cursor where it happened, IN_MenuCursorAt). */
 static void IN_MouseMoveMenu(void)
 {
     static float last_x = -1.0f;
@@ -1082,11 +1085,22 @@ static void IN_MouseMoveMenu(void)
         return;
 
     SDL_GetMouseState(&x, &y);
-    if (x == last_x && y == last_y)
+    if (x != last_x || y != last_y)
+    {
+        last_x = x;
+        last_y = y;
+        DKM_MousePos((int)x, (int)y);
         return;
-    last_x = x;
-    last_y = y;
-    DKM_MousePos((int)x, (int)y);
+    }
+
+    int cursor_x;
+    int cursor_y;
+    DKM_GetMousePos(&cursor_x, &cursor_y);
+    if ((int)x != cursor_x || (int)y != cursor_y)
+    {
+        SDL_WarpMouseInWindow(g_sdl_window, (float)cursor_x, (float)cursor_y);
+        SDL_GetMouseState(&last_x, &last_y);
+    }
 }
 
 static void IN_MouseMove(usercmd_t *cmd)
