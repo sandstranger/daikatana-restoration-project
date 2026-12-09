@@ -433,6 +433,10 @@ bool BlinkOn() {
 static CInterfaceInputField *current_edit_field = NULL;
 
 CInterfaceInputField *CurrentlyEditingField() {
+    // Enter, SetText and Init end the editing without StopEditing: the field stayed the current one and the
+    // arrows (CMenuMain::NavKey) were refused in every menu once a save's name had been typed
+    if (current_edit_field != NULL && current_edit_field->IsEditing() == false)
+        current_edit_field = NULL;
     return current_edit_field;
 }
 
@@ -645,8 +649,9 @@ bool CInterfaceInputField::IsEditing() {
 void CInterfaceInputField::StopEditing() {
     editing = false;
 
-    //reset our global pointer to the current edit field.
-    current_edit_field = NULL;
+    //reset our global pointer to the current edit field (if it is this one).
+    if (current_edit_field == this)
+        current_edit_field = NULL;
 }
 
 const char *CInterfaceInputField::GetText() {
@@ -754,6 +759,11 @@ bool CInterfaceInputField::Keydown(int32 key) {
     //check the key that was pressed.
     switch (key) {
         case K_LEFTARROW:
+            // at the text's start the arrow leaves the field: the d-pad goes on to the next control (NavKey)
+            if (insertion_bar_position <= 0) {
+                StopEditing();
+                return false;
+            }
             //move the cursor position over.
             insertion_bar_position--;
             bound_min(insertion_bar_position, 0);
@@ -765,6 +775,11 @@ bool CInterfaceInputField::Keydown(int32 key) {
             CheckCursorPos();
             return true;
         case K_RIGHTARROW:
+            // at the text's end the arrow leaves the field, as at its start
+            if (insertion_bar_position >= (int32)strlen(text)) {
+                StopEditing();
+                return false;
+            }
             //move the cursor over.
             insertion_bar_position++;
             bound_max(insertion_bar_position, strlen(text));
