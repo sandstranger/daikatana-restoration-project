@@ -360,23 +360,23 @@ void *Sys_GetGameAPI(void *parms)
 ==================
 The activity's lifecycle (an SDL event watch: called on the java side's thread as the events happen)
 
-While the app is in the background SDL holds the game thread in its event pump. The frame that was running then
-would take the whole time away as its frame time on return, and the server would run its game frames back to
-back to catch up with it: the game is set to go on from where it stopped instead.
+While the app is in the background SDL holds the game thread in its event pump. The game's clock (timeGetTime in
+dk_platform) stands still meanwhile: the frame that was running then does not take the time away as its frame time
+(the server would run its game frames back to back to catch up), and no absolute time of the game jumps by it (a
+pause longer than cl_timeout made the client drop the local server and connect again into the running game).
 ==================
 */
-static std::atomic<bool> g_resetFrameClock{false};
-
 static bool SDLCALL Sys_AndroidLifecycleWatch(void *userdata, SDL_Event *event)
 {
     (void)userdata;
     switch (event->type)
     {
     case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        DK_Android_SetInBackground(1);
         __android_log_write(ANDROID_LOG_INFO, DK_LOG_TAG, "entering the background");
         break;
     case SDL_EVENT_DID_ENTER_FOREGROUND:
-        g_resetFrameClock.store(true, std::memory_order_release);
+        DK_Android_SetInBackground(0);
         __android_log_write(ANDROID_LOG_INFO, DK_LOG_TAG, "back in the foreground");
         break;
     default:
@@ -415,10 +415,6 @@ extern "C" int SDL_main(int sdl_argc, char *sdl_argv[])
 
     while (1)
     {
-        // back from the background: the time away is not game time
-        if (g_resetFrameClock.exchange(false, std::memory_order_acquire))
-            oldtime = Sys_Milliseconds() - 1;
-
         // WinMain waited in a loop until a millisecond went by: sleep through it instead
         do
         {

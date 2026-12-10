@@ -593,8 +593,44 @@ static uint64_t MonotonicNanoseconds(void) {
     return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 
+/* The game's clock stands still while the app is in the background. Every absolute time of the game comes from here
+   (Sys_Milliseconds: the client's realtime and its packets' times, the netchan, the client's entity interpolation, the
+   menus, the sound). With the time away counted, a pause longer than cl_timeout (1000 s) made the client drop its
+   connection to the local server and connect again at once (CL_CheckForResend): a long loading screen, then the
+   player respawned into the running game - a storm of sounds, the player gliding without animations. */
+static std::mutex g_clockMutex;
+static uint64_t g_backgroundStartNs = 0;    /* when the app went to the background, 0 while in the foreground */
+static uint64_t g_timeAwayNs = 0;           /* the background time taken out of the clock so far */
+static uint64_t g_lastGameNs = 0;           /* never backwards */
+
+static uint64_t GameNanoseconds(void) {
+    std::lock_guard<std::mutex> lock(g_clockMutex);
+    const uint64_t now = MonotonicNanoseconds();
+    uint64_t away = g_timeAwayNs;
+    if (g_backgroundStartNs != 0 && now > g_backgroundStartNs)
+        away += now - g_backgroundStartNs;
+    uint64_t gameNs = now - away;
+    if (gameNs < g_lastGameNs)
+        gameNs = g_lastGameNs;
+    g_lastGameNs = gameNs;
+    return gameNs;
+}
+
+void DK_Android_SetInBackground(int inBackground) {
+    std::lock_guard<std::mutex> lock(g_clockMutex);
+    const uint64_t now = MonotonicNanoseconds();
+    if (inBackground) {
+        if (g_backgroundStartNs == 0)
+            g_backgroundStartNs = now;
+    } else if (g_backgroundStartNs != 0) {
+        if (now > g_backgroundStartNs)
+            g_timeAwayNs += now - g_backgroundStartNs;
+        g_backgroundStartNs = 0;
+    }
+}
+
 DWORD timeGetTime(void) {
-    return (DWORD)(MonotonicNanoseconds() / 1000000ULL);
+    return (DWORD)(GameNanoseconds() / 1000000ULL);
 }
 
 DWORD GetTickCount(void) {

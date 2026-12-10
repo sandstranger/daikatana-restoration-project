@@ -558,6 +558,10 @@ DK_PLATFORM_API int DK_Android_OnScreenControlsEnabled(void);
 DK_PLATFORM_API const char *DK_Android_GetGameDataPath(void);
 DK_PLATFORM_API const char *DK_Android_GetControllerDBPath(void);
 
+/* The app going to the background and back (sys_android's lifecycle watch): the clock of timeGetTime / GetTickCount
+   stands still in between, so the time away is no game time anywhere */
+DK_PLATFORM_API void DK_Android_SetInBackground(int inBackground);
+
 DK_EXTERN_C_END
 
 #endif /* DK_ANDROID_COMPAT_H */
