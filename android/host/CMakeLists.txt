@@ -56,10 +56,14 @@ endif()
 
 # The flags app/build.gradle gives every native library of the app
 add_compile_options(-fno-strict-aliasing -fwrapv -fsigned-char -Dstrnicmp=strncasecmp -Dstricmp=strcasecmp
-    # (also what keeps a 32 bit glibc's readdir/stat from failing with EOVERFLOW on 64 bit inode numbers: bionic's
-    # are 64 bit anyway)
-    -D_FILE_OFFSET_BITS=64
     $<$<COMPILE_LANGUAGE:CXX>:-Wno-c++11-narrowing>)
+# _FILE_OFFSET_BITS=64: what keeps a 32 bit glibc's readdir/stat from failing with EOVERFLOW on 64 bit inode numbers
+# (bionic's are 64 bit anyway). OFF with toolchain-linux32.cmake's DK_ARMV7_DATA_MODEL: the LFS structs of glibc
+# change layout under -malign-double; the game folder has to be on a file system with 32 bit inode numbers then.
+option(DK_HOST_LFS "Build with _FILE_OFFSET_BITS=64" ON)
+if(DK_HOST_LFS)
+    add_compile_options(-D_FILE_OFFSET_BITS=64)
+endif()
 # -fms-compatibility (Android.cmake) makes clang leave __GNUC__ undefined: glibc's C++ headers need it (bionic's do
 # not). Not for C: there it also leaves __STDC__ undefined, which glibc refuses along with __GNUC__.
 add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fgnuc-version=4.2.1>)
