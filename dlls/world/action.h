@@ -52,7 +52,10 @@ private:
 public:
 	CParameter();
 	CParameter( int nType );
-	~CParameter();
+	// virtual: CAction deletes its parameters (CValueParameter, CStringParameter, CTextParameter) through CParameter*.
+	// Non-virtual, ~CTextParameter never freed its text, and the sized delete got the base's size (undefined; ASan's
+	// new-delete-type-mismatch at every level exit). The class has a vtable already: its layout does not change.
+	virtual ~CParameter();
 
 //	void* CParameter::operator new (size_t size) { return memmgr.X_Malloc(size,MEM_TAG_MISC); }
 //	void* CParameter::operator new[] (size_t size) { return memmgr.X_Malloc(size,MEM_TAG_MISC); }

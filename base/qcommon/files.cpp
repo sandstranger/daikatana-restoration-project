@@ -234,6 +234,23 @@ a seperate file.
 
 //performs a binary search through the pack file entries looking for the given file name.
 int FindFileInPack(pack_t *pak, const char *filename) {
+    // The game's data names some files with a backslash ("sounds/global\e_fane.wav"), a doubled slash
+    // ("sounds/doors/e1//slidrock.wav") or a leading one ("sounds//doors/e1/hydrolic2loop.wav"); the pak stores
+    // "sounds/global/e_fane.wav". Windows' fopen reads loose files either way, but the pak's names never matched:
+    // those door, force field and effect sounds were not found (SDL3 Audio: Could not load). Looked up as stored.
+    char normalized[MAX_OSPATH];
+    if (strchr(filename, '\\') || strstr(filename, "//") || filename[0] == '/') {
+        int out = 0;
+        for (const char *p = filename; *p && out < (int)sizeof(normalized) - 1; p++) {
+            const char c = (*p == '\\') ? '/' : *p;
+            if (c == '/' && (out == 0 || normalized[out - 1] == '/'))
+                continue;
+            normalized[out++] = c;
+        }
+        normalized[out] = '\0';
+        filename = normalized;
+    }
+
     //the boundaries of our search.
     int top, bottom;
 //	int	count;

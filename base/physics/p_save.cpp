@@ -518,7 +518,15 @@ void WriteField1 (FILE *f, field_t *field, byte *base)
 		if ( *(gclient_t **)p == NULL)
 			index = -1;
 		else
-			index = *(gclient_t **)p - game.clients;
+		{
+			// A sidekick's or a camera's client is a block of its own (SIDEKICK_Start, camera_start), not one of
+			// game.clients: its owner saves and restores it (AI_SaveSidekick / AI_LoadSidekick). Its distance from
+			// game.clients was written as an index, and read back as a pointer far outside the array.
+			const uintptr_t c = (uintptr_t)*(gclient_t **)p;
+			const uintptr_t first = (uintptr_t)game.clients;
+			const uintptr_t end = (uintptr_t)( game.clients + game.maxclients );
+			index = ( c >= first && c < end ) ? (int)( ( c - first ) / sizeof( gclient_t ) ) : -1;
+		}
 		*(int *)p = index;
 		break;
 	case F_ITEM:
@@ -701,7 +709,9 @@ void ReadField( FILE *f, field_t *field, byte *base )
 		break;
 	case F_CLIENT:
 		index = *( int * ) p;
-		if ( index == -1 )
+		// -1, or an index out of game.clients that a save made before WriteEdict's check holds for a client of
+		// its own (a sidekick's: AI_LoadSidekick gives it a new one)
+		if ( index < 0 || index >= game.maxclients )
 			*( gclient_t ** ) p = NULL;
 		else
 			*( gclient_t ** ) p = &game.clients[index];
