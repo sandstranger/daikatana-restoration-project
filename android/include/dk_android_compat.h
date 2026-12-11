@@ -555,6 +555,8 @@ static inline long filelength(int fd)
 /* The Android settings the launcher passes before the game starts (JNA), shared by the game and its renderer */
 DK_PLATFORM_API int DK_Android_UseGLES2(void);
 DK_PLATFORM_API int DK_Android_OnScreenControlsEnabled(void);
+/* the launcher's frame pacing target, frames a second (setTargetFPS) */
+DK_PLATFORM_API int DK_Android_TargetFps(void);
 DK_PLATFORM_API const char *DK_Android_GetGameDataPath(void);
 DK_PLATFORM_API const char *DK_Android_GetControllerDBPath(void);
 

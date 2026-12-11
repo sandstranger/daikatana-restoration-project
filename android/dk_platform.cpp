@@ -28,6 +28,9 @@
  * ------------------------------------------------------------------------------------------------------------- */
 static std::atomic<int> g_useGLES2{0};
 static std::atomic<int> g_onScreenControlsEnabled{0};
+// the launcher's frame pacing target (its framePacingTargetFPS, as the other engines take it): the client draws that
+// many frames a second (CL_Frame), Swappy presents them
+static std::atomic<int> g_targetFps{60};
 static std::mutex &g_settingsMutex = *new std::mutex;     // never destroyed: read by threads still running at exit()
 static std::string &g_gameDataPath = *new std::string;
 static std::string &g_controllerDBPath = *new std::string;
@@ -52,6 +55,15 @@ DK_PLATFORM_API void updateOnScreenControlsState(const int enabled) {
 
 int DK_Android_OnScreenControlsEnabled(void) {
     return g_onScreenControlsEnabled.load(std::memory_order_relaxed);
+}
+
+// the launcher's frame pacing settings, before the start
+DK_PLATFORM_API void setTargetFPS(const int targetFPS) {
+    g_targetFps.store(targetFPS, std::memory_order_relaxed);
+}
+
+int DK_Android_TargetFps(void) {
+    return g_targetFps.load(std::memory_order_relaxed);
 }
 
 // the game's folder: the one holding "data" (and the Windows release's dlls folder, which is not used here)

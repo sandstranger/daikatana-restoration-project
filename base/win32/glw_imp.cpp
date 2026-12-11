@@ -78,9 +78,11 @@ extern cvar_t* gl_swapinterval;
 qboolean RImp_SetSwapInterval(int interval)
 {
 #if defined(__ANDROID__)
-    // the swap interval of the EGL surface; Swappy paces the frames on top of it (RImp_EndFrame)
+    // the swap waits for the vertical blank whatever gl_swapinterval (the menu's VSync) says: Swappy paces every
+    // frame on top of it (RImp_EndFrame)
+    (void)interval;
     static int androidSwapIntervalValue = -1;
-    const int desired = (interval != 0) ? 1 : 0;
+    const int desired = 1;
     if (glw_state.context == NULL || SDL_GL_GetCurrentContext() != glw_state.context)
         return false;
     if (androidSwapIntervalValue == desired)
@@ -895,7 +897,8 @@ void RImp_EndFrame(void)
     if (SDL_strcasecmp(gl_drawbuffer->string, "GL_BACK") == 0)
     {
 #ifdef __ANDROID__
-        // Swappy paces the frames (the launcher's frame pacing settings); a plain swap when it is not in use
+        // every frame through Swappy (the launcher's frame pacing settings), whatever the menu's VSync says; a plain
+        // swap only when Swappy refuses the frame (a frame capture tool attached, no EGL surface current)
         if (SwappySwapBuffers())
             return;
         // a lost surface (the activity going to the background) is not an error worth ending the game for

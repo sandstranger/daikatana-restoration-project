@@ -1901,10 +1901,18 @@ void CL_Frame (int msec)
 		if (cls.state == ca_connected && extratime < 100)
 			return;			// don't flood packets out while connecting
 
+#ifdef __ANDROID__
+		/* the launcher's frame pacing target (setTargetFPS): as many frames as Swappy presents, whatever
+		   gl_swapinterval (the menu's VSync) or cl_maxfps say */
+		const int targetFps = DK_Android_TargetFps();
+		if (targetFps > 0 && extratime < 1000 / targetFps)
+			return;			// framerate is too high
+#else
 		/* Let VSync determine presentation pacing when it is enabled. */
 		if (Cvar_VariableValue("gl_swapinterval") == 0.0f &&
 			extratime < 1000/cl_maxfps->value)
 			return;			// framerate is too high
+#endif
 	}
 
 	// let the mouse activate or deactivate
