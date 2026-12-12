@@ -192,7 +192,7 @@ static void RImp_SetGLAttributes(int msaa_samples)
         const int useGLES2 = DK_Android_UseGLES2();
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, useGLES2 ? 2 : 3);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, useGLES2 ? 0 : 2);		
         // the renderer draws nothing with a stencil: no stencil to clear and to keep in the tiles
         SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
         SDL_GL_SetAttribute(SDL_GL_STEREO, 0);
