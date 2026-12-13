@@ -1,6 +1,7 @@
 // models.c -- model loading and caching
 
 #include	"gl_local.h"
+#include	"gl_astc.h"
 
 #include "dk_point.h"
 #include "dk_array.h"
@@ -2021,6 +2022,9 @@ void R_EndRegistration (void)
 	}
 
 	GL_FreeUnusedImages ();
+
+	// [ASTC] the level's textures are up: the stats, the encoder's memory back (gl_astc.h)
+	GL_AstcLevelLoaded ();
 }
 
 

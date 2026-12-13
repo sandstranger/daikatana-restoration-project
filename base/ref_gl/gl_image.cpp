@@ -1,5 +1,6 @@
 
 #include	"gl_local.h"
+#include	"gl_astc.h"
 #include	<io.h>
 #include	<windows.h>
 //#include	"gl_protex.h"
@@ -1294,7 +1295,9 @@ qboolean GL_Upload32(unsigned* data, int width, int height, qboolean mipmap)
 	{
 		if (!mipmap && samples == gl_solid_format)
 		{
-			qglTexImage2D(GL_TEXTURE_2D, 0, comp, scaled_width, scaled_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+			// [ASTC] on the OpenGL ES 3.2 path (gl_astc.h), else RGBA as before
+			if (!GL_AstcUpload((byte*)data, scaled_width, scaled_height, false))
+				qglTexImage2D(GL_TEXTURE_2D, 0, comp, scaled_width, scaled_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
 			goto done;
 		}
 		memcpy(scaled, data, width * height * 4);
@@ -1306,6 +1309,10 @@ qboolean GL_Upload32(unsigned* data, int width, int height, qboolean mipmap)
 		GL_FixAlphaFringe32((byte*)scaled, scaled_width, scaled_height);
 
 	GL_LightScaleTexture(scaled, scaled_width, scaled_height, !mipmap);
+
+	// [ASTC] this level and the ones GL_MipMap32 makes below it, on the OpenGL ES 3.2 path (gl_astc.h); else RGBA as before
+	if (GL_AstcUpload((byte*)scaled, scaled_width, scaled_height, mipmap))
+		goto done;
 
 	qglTexImage2D(GL_TEXTURE_2D, 0, comp, scaled_width, scaled_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, scaled);
 
@@ -1780,10 +1787,14 @@ image_t* GL_LoadPic(const char* name, byte* pic, int width, int height, imagetyp
 			mipmap = 0;
 		}
 
+		// [ASTC] what the upload may make ASTC of (gl_astc.h): not the procedural textures, drawn anew every frame
+		GL_AstcSetKind(image->type == it_procedural ? GL_ASTC_NONE :
+			image->type == it_pic ? GL_ASTC_INTERFACE : GL_ASTC_WORLD);
 		if (bits == 8)
 			image->has_alpha = GL_Upload8(pic, width, height, mipmap, image->type == it_sky, palette);
 		else
 			image->has_alpha = GL_Upload32((unsigned*)pic, width, height, mipmap);
+		GL_AstcSetKind(GL_ASTC_NONE);
 
 		image->upload_width = upload_width;		// after power of 2 and scales
 		image->upload_height = upload_height;

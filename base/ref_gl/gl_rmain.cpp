@@ -1,6 +1,7 @@
 #include <stdint.h>
 // r_main.c
 #include	"gl_local.h"
+#include	"gl_astc.h"
 //#include	"gl_protex.h"
 #include	"gl_beams.h"
 
@@ -2048,6 +2049,10 @@ int R_Init(void* hinstance, void* hWnd)
 	}
 	// free it
 	free(ext_string);
+
+	// [ASTC] textures on the OpenGL ES 3.2 path (NG-GL4ES) when its driver decodes them (gl_astc.h): before any alpha
+	// test is set (GL_SetFunc takes their reference from it)
+	GL_AstcInit();
 
 	strcpy(renderer_buffer, gl_config.renderer_string);
 	strlwr(renderer_buffer);

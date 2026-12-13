@@ -115,6 +115,7 @@ list(APPEND WORLD_SRC "${DK_ANDROID}/dk_world_android.cpp")
 
 list(FILTER REF_GL_SRC EXCLUDE REGEX "/base/win32/q_shwin\\.cpp$")
 list(APPEND REF_GL_SRC
+    "${DK_ROOT}/base/ref_gl/gl_astc.cpp"
     "${DK_ANDROID}/q_shandroid.cpp"
     "${DK_ANDROID}/dk_glu.cpp"
     "${DK_ANDROID}/dk_glad_procs.cpp"
@@ -155,6 +156,20 @@ target_link_libraries(dk_weapons PRIVATE IonCommon dk_world)
 add_library(dk_ref_gl SHARED ${REF_GL_SRC})
 dk_android_library(dk_ref_gl "${DK_ROOT}/base/ref_gl/ref_gl.dsp")
 target_link_libraries(dk_ref_gl PRIVATE IonCommon AndroidGraphicsLayer)
+
+# --- ASTC textures on the OpenGL ES 3.2 path (gl_astc.cpp, dk_astc.cpp) --------
+# The app's astc-encoder (app/src/main/jni/astcencsources), its worker threads and the texture cache's writer thread
+# live in libdk_platform.so, which stays loaded: vid_restart unloads libdk_ref_gl.so (dlclose), which only uploads.
+# Not in the host build (no SDL_GetAndroidCachePath there).
+if(NOT DK_HOST_BUILD)
+    if(NOT TARGET astctex)
+        message(FATAL_ERROR "Daikatana: the astctex target (app/src/main/jni/astcencsources) is missing")
+    endif()
+    target_sources(dk_platform PRIVATE "${DK_ANDROID}/dk_astc.cpp" "${DK_ANDROID}/dk_astc_cache.cpp")
+    target_compile_definitions(dk_platform PRIVATE DK_ASTC=1)
+    target_link_libraries(dk_platform PRIVATE astctex)
+    target_compile_definitions(dk_ref_gl PRIVATE DK_ASTC=1)
+endif()
 
 add_library(dk_audio SHARED
     "${DK_ROOT}/base/Audio/DkAudioEngine_SDL3/DkAudioEngine_SDL3.cpp"

@@ -1,4 +1,5 @@
 #include "gl_local.h"
+#include "gl_astc.h"
 
 extern cvar_t *gl_drawfog;
 
@@ -441,7 +442,8 @@ void GL_SetFunc( unsigned int nStateFlags, GLenum eUser, float fUser )
 	{
 		if( ( gl_state.fAlphaFunc != fUser ) || ( gl_state.eAlphaFunc != eUser ) )
 		{
-			qglAlphaFunc( eUser, fUser );
+			// [ASTC] "drawn where not transparent" above the alpha error of the ASTC textures (gl_astc.h)
+			qglAlphaFunc( eUser, GL_AstcAlphaRef( eUser, fUser ) );
 			gl_state.fAlphaFunc = fUser;
 			gl_state.eAlphaFunc = eUser;
 		}
