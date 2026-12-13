@@ -46,6 +46,10 @@ MIX_Mixer *MIX_CreateMixerDevice(SDL_AudioDeviceID devid, const SDL_AudioSpec *s
 void MIX_DestroyMixer(MIX_Mixer *mixer);
 bool MIX_GetMixerFormat(MIX_Mixer *mixer, SDL_AudioSpec *spec);
 bool MIX_SetMixerGain(MIX_Mixer *mixer, float gain);
+/* Holds the mixer (its device stream's lock, which the mixing callback holds while it mixes): the calls made until
+   MIX_UnlockMixer go in without waiting for a mix each. Recursive. */
+void MIX_LockMixer(MIX_Mixer *mixer);
+void MIX_UnlockMixer(MIX_Mixer *mixer);
 
 MIX_Audio *MIX_LoadAudio_IO(MIX_Mixer *mixer, SDL_IOStream *io, bool predecode, bool closeio);
 MIX_Audio *MIX_LoadAudioWithProperties(SDL_PropertiesID props);

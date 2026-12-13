@@ -4,8 +4,13 @@
  *
  * One device stream in 32 bit float stereo at the device's rate; its callback mixes the playing tracks. A track
  * reads its audio (PCM in memory, or an MP3 decoded as it plays) into an SDL_AudioStream of its own that converts
- * it to the mixer's format, then its gain and stereo gains are applied. The game thread changes tracks under the
- * device stream's lock, which the callback holds while it mixes.
+ * it to the mixer's format, then its gain and stereo gains are applied, ramped across the mix from the last ones so
+ * a moving source does not step (zipper noise) at every mix. The game thread changes tracks under the device
+ * stream's lock, which the callback holds while it mixes; MIX_LockMixer holds it across many calls.
+ *
+ * A track that is silent (its gains 0 before and after a mix: a sound beyond its distance, a loop out of earshot,
+ * music at volume 0) is not converted or mixed: its source only moves on by the time the mix covers, so it still
+ * ends when it would and loops as many times.
  */
 #define MINIMP3_IMPLEMENTATION
 #define MINIMP3_NO_STDIO
@@ -46,6 +51,11 @@ struct MIX_Track
     size_t pcmPosition = 0;
     mp3dec_ex_t *mp3 = nullptr;
     bool sourceDone = false;
+    float mixedLeft = 0.0f;        // the gains the last mix ended at
+    float mixedRight = 0.0f;
+    bool gainsFromStart = true;    // the first mix after MIX_PlayTrack starts at the track's gains (no fade in)
+    bool silent = false;           // skipping: the converter is empty, the source moves on by time
+    double skipFraction = 0.0;     // source frames carried over between silent mixes
 };
 
 struct MIX_Mixer
@@ -81,6 +91,18 @@ static void CloseTrackSource(MIX_Track *track)
     }
 }
 
+// a decoder for an MP3 audio (it reads the whole file once to index it, so not under the mixer's lock)
+static mp3dec_ex_t *OpenMp3(MIX_Audio *audio)
+{
+    auto *mp3 = new mp3dec_ex_t;
+    if (mp3dec_ex_open_buf(mp3, audio->mp3.data(), audio->mp3.size(), MP3D_SEEK_TO_SAMPLE) != 0)
+    {
+        delete mp3;
+        return nullptr;
+    }
+    return mp3;
+}
+
 // back to the start of the audio; false when there is nothing to play
 static bool RewindTrackSource(MIX_Track *track)
 {
@@ -91,19 +113,81 @@ static bool RewindTrackSource(MIX_Track *track)
     {
         if (!track->mp3)
         {
-            track->mp3 = new mp3dec_ex_t;
-            if (mp3dec_ex_open_buf(track->mp3, track->audio->mp3.data(), track->audio->mp3.size(),
-                                   MP3D_SEEK_TO_SAMPLE) != 0)
-            {
-                delete track->mp3;
-                track->mp3 = nullptr;
+            track->mp3 = OpenMp3(track->audio);
+            if (!track->mp3)
                 return false;
-            }
         }
         else if (mp3dec_ex_seek(track->mp3, 0) != 0)
         {
             return false;
         }
+    }
+    return true;
+}
+
+// A silent track's source moves on by the source frames this mix covers, as playing it would have, looping as
+// playing it would have. False when it ended.
+static bool SkipTrackSource(MIX_Mixer *mixer, MIX_Track *track, int frames)
+{
+    MIX_Audio *audio = track->audio;
+    if (!track->silent)
+    {
+        // the converter holds source it has not given out yet: the source is that much behind where it was read
+        if (audio->mp3.empty())
+        {
+            const size_t frameSize = (size_t)SDL_AUDIO_FRAMESIZE(audio->spec);
+            const int queued = SDL_GetAudioStreamQueued(track->converter);
+            const size_t back = (queued > 0 && frameSize) ? (size_t)queued / frameSize * frameSize : 0;
+            track->pcmPosition = back < track->pcmPosition ? track->pcmPosition - back : 0;
+        }
+        SDL_ClearAudioStream(track->converter);
+        track->silent = true;
+        track->sourceDone = false;  // (a track draining its converter's tail is back in its source)
+        track->skipFraction = 0.0;
+    }
+
+    const double owed = (double)frames * (double)audio->spec.freq / (double)mixer->spec.freq + track->skipFraction;
+    size_t advance = (size_t)owed;
+    track->skipFraction = owed - (double)advance;
+
+    if (audio->mp3.empty())
+    {
+        const size_t frameSize = (size_t)SDL_AUDIO_FRAMESIZE(audio->spec);
+        const size_t total = frameSize ? audio->pcm.size() / frameSize : 0;
+        size_t position = frameSize ? track->pcmPosition / frameSize + advance : 0;
+        while (position >= total)
+        {
+            if (track->loops == 0 || total == 0)
+                return false;
+            if (track->loops > 0)
+                track->loops--;
+            position -= total;
+        }
+        track->pcmPosition = position * frameSize;
+        return true;
+    }
+
+    // an MP3: decoded and dropped (no conversion)
+    if (!track->mp3)
+        return false;
+    const size_t channels = (size_t)audio->spec.channels;
+    mixer->decodeBuffer.resize((size_t)kChunkFrames * channels);
+    bool rewound = false;
+    while (advance > 0)
+    {
+        const size_t wanted = SDL_min(advance, (size_t)kChunkFrames) * channels;
+        const size_t samples = mp3dec_ex_read(track->mp3, mixer->decodeBuffer.data(), wanted);
+        if (samples == 0)
+        {
+            if (track->loops == 0 || rewound || !RewindTrackSource(track))
+                return false;
+            if (track->loops > 0)
+                track->loops--;
+            rewound = true;     // (an empty audio must not loop here for ever)
+            continue;
+        }
+        rewound = false;
+        advance -= SDL_min(advance, samples / channels);
     }
     return true;
 }
@@ -154,6 +238,26 @@ static void SDLCALL MixCallback(void *userdata, SDL_AudioStream *stream, int add
         if (track->state != TrackState::Playing || !track->audio || !track->converter)
             continue;
 
+        const float left = track->gain * track->left;
+        const float right = track->gain * track->right;
+        if (track->gainsFromStart)
+        {
+            track->mixedLeft = left;
+            track->mixedRight = right;
+            track->gainsFromStart = false;
+        }
+        if (left == 0.0f && right == 0.0f && track->mixedLeft == 0.0f && track->mixedRight == 0.0f)
+        {
+            // nothing of it to hear in this mix, before or after: it only keeps its time
+            if (!SkipTrackSource(mixer, track, frames))
+            {
+                track->state = TrackState::Stopped;
+                track->sourceDone = true;
+            }
+            continue;
+        }
+        track->silent = false;
+
         int rewindsWithoutData = 0;
         while (!track->sourceDone && SDL_GetAudioStreamAvailable(track->converter) < wanted)
         {
@@ -178,15 +282,23 @@ static void SDLCALL MixCallback(void *userdata, SDL_AudioStream *stream, int add
         if (got < 0)
             got = 0;
         const size_t gotSamples = (size_t)(got / (int)sizeof(float));
-        const float left = track->gain * track->left;
-        const float right = track->gain * track->right;
+        // from the gains the last mix ended at to the new ones, across the whole mix (a track that ends within it
+        // just stops part way)
+        const float stepLeft = (left - track->mixedLeft) / (float)frames;
+        const float stepRight = (right - track->mixedRight) / (float)frames;
+        float gainLeft = track->mixedLeft;
+        float gainRight = track->mixedRight;
         float *out = mixer->mix.data();
         const float *in = mixer->trackBuffer.data();
         for (size_t i = 0; i + 1 < gotSamples; i += 2)
         {
-            out[i] += in[i] * left;
-            out[i + 1] += in[i + 1] * right;
+            gainLeft += stepLeft;
+            gainRight += stepRight;
+            out[i] += in[i] * gainLeft;
+            out[i + 1] += in[i + 1] * gainRight;
         }
+        track->mixedLeft = left;
+        track->mixedRight = right;
 
         if (got < wanted && track->sourceDone)
             track->state = TrackState::Stopped;
@@ -457,6 +569,18 @@ bool MIX_SetMixerGain(MIX_Mixer *mixer, float gain)
     return true;
 }
 
+void MIX_LockMixer(MIX_Mixer *mixer)
+{
+    if (mixer)
+        SDL_LockAudioStream(mixer->stream);
+}
+
+void MIX_UnlockMixer(MIX_Mixer *mixer)
+{
+    if (mixer)
+        SDL_UnlockAudioStream(mixer->stream);
+}
+
 /* ---------------------------------------------------------------------------------------------------------------
  * Tracks
  * ------------------------------------------------------------------------------------------------------------- */
@@ -509,13 +633,21 @@ bool MIX_SetTrackAudio(MIX_Track *track, MIX_Audio *audio)
     SDL_LockAudioStream(track->mixer->stream);
     SDL_AudioStream *oldConverter = track->converter;
     MIX_Audio *oldAudio = track->audio;
-    CloseTrackSource(track);
+    mp3dec_ex_t *oldMp3 = track->mp3;
+    track->mp3 = nullptr;
     track->converter = converter;
     track->audio = audio;
     track->state = TrackState::Stopped;
     track->sourceDone = false;
     track->pcmPosition = 0;
+    track->silent = false;
     SDL_UnlockAudioStream(track->mixer->stream);
+
+    if (oldMp3)
+    {
+        mp3dec_ex_close(oldMp3);
+        delete oldMp3;
+    }
 
     if (oldConverter)
         SDL_DestroyAudioStream(oldConverter);
@@ -541,12 +673,31 @@ bool MIX_PlayTrack(MIX_Track *track, SDL_PropertiesID options)
         SDL_SetError("MIX_PlayTrack: no audio on the track");
         return false;
     }
+    // an MP3's first decoder is made before the lock: making it reads the whole file (only the game thread sets a
+    // track's audio and decoder, so nothing else makes one meanwhile)
+    mp3dec_ex_t *opened = nullptr;
+    if (!track->audio->mp3.empty() && !track->mp3)
+        opened = OpenMp3(track->audio);
+
     SDL_LockAudioStream(track->mixer->stream);
+    if (opened && !track->mp3)
+    {
+        track->mp3 = opened;
+        opened = nullptr;
+    }
     SDL_ClearAudioStream(track->converter);
     const bool ok = RewindTrackSource(track);
     track->sourceDone = !ok;
     track->state = ok ? TrackState::Playing : TrackState::Stopped;
+    track->gainsFromStart = true;
+    track->silent = false;
+    track->skipFraction = 0.0;
     SDL_UnlockAudioStream(track->mixer->stream);
+    if (opened)
+    {
+        mp3dec_ex_close(opened);
+        delete opened;
+    }
     if (!ok)
         SDL_SetError("MIX_PlayTrack: the audio can't be decoded");
     return ok;

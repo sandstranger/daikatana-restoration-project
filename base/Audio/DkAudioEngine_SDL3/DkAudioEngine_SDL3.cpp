@@ -59,6 +59,7 @@ struct sdl_voice_t
 {
     MIX_Track* track = nullptr;
     sdl_sound_t* sound = nullptr;
+    MIX_Audio* audio = nullptr;     // what it plays (a sound's, or a g_music entry's)
     CVector origin;
     int entnum = 0;
     int entchannel = 0;
@@ -74,6 +75,10 @@ struct sdl_voice_t
     bool paused = false;
     bool persistent_music = false;
     std::string source_name;
+    // what the track was last given (-1: nothing yet): a frame's spatialization sends only what changed
+    float applied_gain = -1.0f;
+    float applied_left = -1.0f;
+    float applied_right = -1.0f;
 };
 
 audio_imports_t ai{};
@@ -90,6 +95,41 @@ static bool g_mf_com_initialized = false;
 static std::vector<sdl_sound_t*> g_sounds;
 static std::vector<sdl_music_t*> g_music;
 static std::vector<sdl_voice_t> g_voices;
+
+/* A run of mixer calls under one hold of the mixer. On Android (android/dk_mixer.cpp) every call takes the device
+   stream's lock, which the mixing callback holds while it mixes: S_Update made four to six of them a voice a frame,
+   and any one that met a mix waited for all of it. MIX_LockMixer is recursive, so the calls inside still lock, but
+   without waiting. (The Windows build's SDL3_mixer locks on its own.) */
+struct SDL_MixerBatch
+{
+#if defined(DK_POSIX_PORT)
+    MIX_Mixer* mixer;
+    SDL_MixerBatch() : mixer(g_mixer)
+    {
+        if (mixer)
+            MIX_LockMixer(mixer);
+    }
+    ~SDL_MixerBatch()
+    {
+        if (mixer)
+            MIX_UnlockMixer(mixer);
+    }
+#endif
+    SDL_MixerBatch(const SDL_MixerBatch&) = delete;
+    SDL_MixerBatch& operator=(const SDL_MixerBatch&) = delete;
+#if !defined(DK_POSIX_PORT)
+    SDL_MixerBatch() = default;
+#endif
+};
+
+static void SDL_ApplyTrackGain(sdl_voice_t& voice, float gain)
+{
+    if (voice.applied_gain != gain)
+    {
+        MIX_SetTrackGain(voice.track, gain);
+        voice.applied_gain = gain;
+    }
+}
 static CVector g_listener_origin(0.0f, 0.0f, 0.0f);
 static CVector g_listener_forward(0.0f, 0.0f, 0.0f);
 static CVector g_listener_right(0.0f, 0.0f, 0.0f);
@@ -778,6 +818,33 @@ static void SDL_FreeMusic(sdl_music_t* music)
     delete music;
 }
 
+/* Music and streams stayed loaded for good once played: every track (some 3 MB of MP3 each, 97 MB for the 30 of
+   the game) and every cinematic line streamed (S_StartStream). Only those a voice still plays, or holds paused (the
+   map's music under the menu), are kept; a track played again is read again. */
+static void SDL_PruneMusic()
+{
+    for (size_t i = 0; i < g_music.size();)
+    {
+        sdl_music_t* music = g_music[i];
+        bool used = false;
+        for (const sdl_voice_t& voice : g_voices)
+        {
+            if (voice.track && music && voice.audio == music->audio)
+            {
+                used = true;
+                break;
+            }
+        }
+        if (!used)
+        {
+            SDL_FreeMusic(music);
+            g_music.erase(g_music.begin() + (ptrdiff_t)i);
+            continue;
+        }
+        ++i;
+    }
+}
+
 static float SDL_Attenuation(const sdl_voice_t& voice)
 {
     if (!voice.sound || !voice.positional)
@@ -812,7 +879,7 @@ static void SDL_SetMusicGain(sdl_voice_t& voice)
     else if (voice.entchannel >= CHAN_CINE_1 && voice.entchannel <= CHAN_CINE_6)
         master = s_cine ? SDL_ClampGain(s_cine->value) : 1.0f;
 
-    MIX_SetTrackGain(voice.track, SDL_ClampGain(voice.volume * master));
+    SDL_ApplyTrackGain(voice, SDL_ClampGain(voice.volume * master));
 }
 
 static void SDL_SetVoiceSpatialization(sdl_voice_t& voice)
@@ -855,10 +922,15 @@ static void SDL_SetVoiceSpatialization(sdl_voice_t& voice)
     MIX_StereoGains stereo{};
     stereo.left = std::sqrt(max(0.0f, 1.0f - pan));
     stereo.right = std::sqrt(max(0.0f, pan));
-    MIX_SetTrackStereo(voice.track, &stereo);
+    if (voice.applied_left != stereo.left || voice.applied_right != stereo.right)
+    {
+        MIX_SetTrackStereo(voice.track, &stereo);
+        voice.applied_left = stereo.left;
+        voice.applied_right = stereo.right;
+    }
 
     const float master = s_volume ? SDL_ClampGain(s_volume->value) : 1.0f;
-    MIX_SetTrackGain(voice.track, SDL_ClampGain(gain * master));
+    SDL_ApplyTrackGain(voice, SDL_ClampGain(gain * master));
 }
 
 static void SDL_DestroyVoice(sdl_voice_t& voice)
@@ -899,9 +971,7 @@ static void SDL_RefreshVoiceGains()
         else
             SDL_SetVoiceSpatialization(voice);
     }
-
-    if (g_mixer)
-        MIX_SetMixerGain(g_mixer, 1.0f);
+    // (the mixer's own gain is 1, set in S_Init: it was set again every frame)
 }
 
 static sdl_sound_t* SDL_FindSound(const char* name)
@@ -1122,7 +1192,12 @@ static sdl_voice_t* SDL_PlayAudio(MIX_Audio* audio, sdl_sound_t* sound,
     if (!audio || !g_mixer)
         return nullptr;
 
-    MIX_Track* track = MIX_CreateTrack(g_mixer);
+    sdl_voice_t* result;
+    MIX_Track* track;
+    {
+    // setting the track up is one hold of the mixer; playing it is not (an MP3's first decoder reads the file)
+    SDL_MixerBatch batch;
+    track = MIX_CreateTrack(g_mixer);
     if (!track)
     {
         if (ai.Com_Printf)
@@ -1152,6 +1227,7 @@ static sdl_voice_t* SDL_PlayAudio(MIX_Audio* audio, sdl_sound_t* sound,
     sdl_voice_t voice;
     voice.track = track;
     voice.sound = sound;
+    voice.audio = audio;
     voice.origin = origin;
     voice.entnum = entnum;
     voice.entchannel = entchannel;
@@ -1173,8 +1249,9 @@ static sdl_voice_t* SDL_PlayAudio(MIX_Audio* audio, sdl_sound_t* sound,
     voice.source_name = source_name ? source_name : "";
 
     g_voices.push_back(voice);
-    sdl_voice_t* result = &g_voices.back();
+    result = &g_voices.back();
     SDL_SetVoiceSpatialization(*result);
+    }
 
     if (!MIX_PlayTrack(track, 0))
     {
@@ -1393,6 +1470,7 @@ extern "C" DK_AUDIO_DLL_EXPORT void S_EndRegistration(int nFreeSequenceCode)
         }
         ++i;
     }
+    SDL_PruneMusic();
 }
 
 extern "C" DK_AUDIO_DLL_EXPORT void* S_StartSound(const CVector& origin, int entnum, int entchannel,
@@ -1402,6 +1480,8 @@ extern "C" DK_AUDIO_DLL_EXPORT void* S_StartSound(const CVector& origin, int ent
     if (!sound)
         return nullptr;
 
+    {
+    SDL_MixerBatch batch;
     if (entchannel == CHAN_LOOP)
     {
         /* Cinematic loop shutdown is expressed by replaying the loop channel
@@ -1439,6 +1519,7 @@ extern "C" DK_AUDIO_DLL_EXPORT void* S_StartSound(const CVector& origin, int ent
     else if (entchannel != 0)
     {
         SDL_StopSoundChannel(entnum, entchannel);
+    }
     }
 
     SDL_CheckForSubtitle(sound->name.c_str(), sound->audio);
@@ -1495,6 +1576,7 @@ extern "C" DK_AUDIO_DLL_EXPORT void S_StopAllSounds(void)
        map music, and DKM_Leave() calls it again before S_StartMusic(NULL, ...)
        resumes the map track.  Therefore S_StopAllSounds() must never destroy
        music voices; S_StopMusic/S_StopMP3 explicitly control those channels. */
+    SDL_MixerBatch batch;
     for (size_t i = 0; i < g_voices.size();)
     {
         sdl_voice_t& voice = g_voices[i];
@@ -1663,6 +1745,7 @@ extern "C" DK_AUDIO_DLL_EXPORT void S_Update(CVector& origin, CVector& v_forward
     g_listener_right = v_right;
     g_listener_up = v_up;
 
+    SDL_MixerBatch batch;
     SDL_ApplyChangedMusicVolumes();
     SDL_RemoveFinishedVoices();
 
@@ -1701,6 +1784,7 @@ extern "C" DK_AUDIO_DLL_EXPORT void S_StartStream(const char* name, float vol)
     SDL_CheckForSubtitle(name, music->audio);
     SDL_PlayAudio(music->audio, nullptr, name, zero, 0, 0, vol,
         0.0f, 0.0f, true, 0);
+    SDL_PruneMusic();
 }
 
 extern "C" DK_AUDIO_DLL_EXPORT void S_StartMusic(const char* name, int chan)
@@ -1824,6 +1908,7 @@ extern "C" DK_AUDIO_DLL_EXPORT void S_StartMP3(const char* name, int channel, fl
     SDL_PlayAudio(music->audio, nullptr, name, zero,
         0, channel, final_volume, 0.0f, 0.0f,
         true, loops);
+    SDL_PruneMusic();
 }
 
 extern "C" DK_AUDIO_DLL_EXPORT void S_StopMP3(int channel)
