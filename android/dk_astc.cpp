@@ -29,9 +29,14 @@ namespace {
 // footprints chosen, the alpha check, the renderer's mipmap filter. Part of every texture's hash.
 const uint32_t DK_ASTC_VERSION = 1;
 
-// The largest alpha error a texture with transparency may come out with (of 255): the renderer alpha tests and
-// blends, a sixteenth moves no texel across its 0.666 test the original's textures leave room for
+// The largest alpha error a texture with transparency may come out with (of 255): level 0, and the mip levels
+// (GL_MipMap32's, their alpha soft at every edge). Whatever they allow, a fully transparent texel decodes below
+// ALPHA_FLOOR: the
+// renderer's "drawn where not transparent" test is GL_GREATER 16.5 / 255 with ASTC textures (gl_astc.cpp), so a
+// transparent texel stays out.
 const int MAX_ALPHA_ERROR = 16;
+const int MIP_ALPHA_ERROR = 32;
+const int ALPHA_FLOOR = 17;
 
 // The disk cache's limit: the game's textures come to some tens of MB of ASTC per block size and brightness (the
 // brightness is in the texels)
@@ -109,7 +114,8 @@ DK_PLATFORM_API int DK_Astc_Init(const int esMajor, const int esMinor, const cha
     const bool decodes = astctex::ContextDecodesASTC(esMajor, esMinor, true, extensions);
     s_active.store(decodes, std::memory_order_relaxed);
     if (decodes) {
-        DK_ASTC_LOG("%s; textures with transparency 4x4, alpha error at most %d", astctex::Describe(), MAX_ALPHA_ERROR);
+        DK_ASTC_LOG("%s; textures with transparency 4x4, alpha error at most %d (mip levels %d), alpha 0 decodes below %d",
+                    astctex::Describe(), MAX_ALPHA_ERROR, MIP_ALPHA_ERROR, ALPHA_FLOOR);
     }
     return decodes ? 1 : 0;
 }
@@ -169,7 +175,8 @@ DK_PLATFORM_API unsigned DK_Astc_Texture(const unsigned char *rgba, const int wi
         if (transparent) {
             bool retried = false;
             ok = astctex::EncodeCheckedAlpha(s_level.data(), levelWidth[i], levelHeight[i], 0, astctex::Order::RGBA,
-                                             footprint, MAX_ALPHA_ERROR, s_astc.data() + offset, nullptr, &retried);
+                                             footprint, i == 0 ? MAX_ALPHA_ERROR : MIP_ALPHA_ERROR,
+                                             s_astc.data() + offset, nullptr, &retried, ALPHA_FLOOR);
             s_stats.retried += retried ? 1 : 0;
         } else {
             ok = astctex::Encode(s_level.data(), levelWidth[i], levelHeight[i], 0, astctex::Order::RGBA, footprint,

@@ -6,9 +6,10 @@
  * gl4es) uploads RGBA as before; the scrap, the procedural textures (drawn anew every frame), the lightmaps and
  * everything rendered stay RGBA.
  *
- * Transparency: a texture with any texel not opaque is compressed 4x4 with its alpha checked (at most 16 of 255 off,
- * else uncompressed). The renderer alpha tests "drawn where not transparent" (GL_GREATER 0): while ASTC textures are
- * in use that test is GL_GREATER 16.5 / 255 (GL_AstcAlphaRef), so that no transparent texel comes through.
+ * Transparency: a texture with any texel not opaque is compressed 4x4 with its alpha checked (level 0 at most 16 of 255
+ * off, the mip levels 32, a fully transparent texel decodes below 17; else uncompressed). The renderer alpha tests "drawn where
+ * not transparent" (GL_GREATER 0): while ASTC textures are in use that test is GL_GREATER 16.5 / 255
+ * (GL_AstcAlphaRef), so that no transparent texel comes through.
  */
 #ifndef GL_ASTC_H
 #define GL_ASTC_H
