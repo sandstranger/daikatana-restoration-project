@@ -605,23 +605,26 @@ static uint64_t MonotonicNanoseconds(void) {
     return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 
-/* The game's clock stands still while the app is in the background. Every absolute time of the game comes from here
-   (Sys_Milliseconds: the client's realtime and its packets' times, the netchan, the client's entity interpolation, the
-   menus, the sound). With the time away counted, a pause longer than cl_timeout (1000 s) made the client drop its
-   connection to the local server and connect again at once (CL_CheckForResend): a long loading screen, then the
-   player respawned into the running game - a storm of sounds, the player gliding without animations. */
+/* The game's clock leaves out the time the app spends in the background. Every absolute time of the game comes from
+   here (Sys_Milliseconds: the client's realtime and its packets' times, the netchan, the client's entity
+   interpolation, the menus, the sound). With the time away counted, a pause longer than cl_timeout (1000 s) made the
+   client drop its connection to the local server and connect again at once (CL_CheckForResend): a long loading
+   screen, then the player respawned into the running game - a storm of sounds, the player gliding without
+   animations.
+
+   The clock never stands still: after SDL_EVENT_WILL_ENTER_BACKGROUND the game thread runs on until its next event
+   pump, where SDL holds it (SDL returns from the pump with the pause once more before blocking), and a stopped clock
+   kept it in SDL_main's wait for the next millisecond for good - it never pumped again, never saw the resume, and the
+   screen stayed black after a pause. Instead, back in the foreground the clock goes on from the last time it gave
+   the game: the time SDL held the game thread is taken out then. */
 static std::mutex g_clockMutex;
-static uint64_t g_backgroundStartNs = 0;    /* when the app went to the background, 0 while in the foreground */
+static bool g_inBackground = false;
 static uint64_t g_timeAwayNs = 0;           /* the background time taken out of the clock so far */
-static uint64_t g_lastGameNs = 0;           /* never backwards */
+static uint64_t g_lastGameNs = 0;           /* the last time given out: never backwards */
 
 static uint64_t GameNanoseconds(void) {
     std::lock_guard<std::mutex> lock(g_clockMutex);
-    const uint64_t now = MonotonicNanoseconds();
-    uint64_t away = g_timeAwayNs;
-    if (g_backgroundStartNs != 0 && now > g_backgroundStartNs)
-        away += now - g_backgroundStartNs;
-    uint64_t gameNs = now - away;
+    uint64_t gameNs = MonotonicNanoseconds() - g_timeAwayNs;
     if (gameNs < g_lastGameNs)
         gameNs = g_lastGameNs;
     g_lastGameNs = gameNs;
@@ -630,15 +633,16 @@ static uint64_t GameNanoseconds(void) {
 
 void DK_Android_SetInBackground(int inBackground) {
     std::lock_guard<std::mutex> lock(g_clockMutex);
-    const uint64_t now = MonotonicNanoseconds();
     if (inBackground) {
-        if (g_backgroundStartNs == 0)
-            g_backgroundStartNs = now;
-    } else if (g_backgroundStartNs != 0) {
-        if (now > g_backgroundStartNs)
-            g_timeAwayNs += now - g_backgroundStartNs;
-        g_backgroundStartNs = 0;
+        g_inBackground = true;
+        return;
     }
+    if (!g_inBackground)
+        return;
+    g_inBackground = false;
+    const uint64_t now = MonotonicNanoseconds();
+    if (now - g_timeAwayNs > g_lastGameNs)
+        g_timeAwayNs = now - g_lastGameNs;
 }
 
 DWORD timeGetTime(void) {

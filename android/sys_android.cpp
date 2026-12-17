@@ -361,9 +361,11 @@ void *Sys_GetGameAPI(void *parms)
 The activity's lifecycle (an SDL event watch: called on the java side's thread as the events happen)
 
 While the app is in the background SDL holds the game thread in its event pump. The game's clock (timeGetTime in
-dk_platform) stands still meanwhile: the frame that was running then does not take the time away as its frame time
-(the server would run its game frames back to back to catch up), and no absolute time of the game jumps by it (a
-pause longer than cl_timeout made the client drop the local server and connect again into the running game).
+dk_platform) leaves that time out: back in the foreground it goes on from the last time the game read, so the frame
+that was running then does not take the time away as its frame time (the server would run its game frames back to
+back to catch up), and no absolute time of the game jumps by it (a pause longer than cl_timeout made the client drop
+the local server and connect again into the running game). The clock keeps running until then: SDL blocks the game
+thread only at its next event pump, and a stopped clock kept SDL_main waiting for the next millisecond before it.
 ==================
 */
 static bool SDLCALL Sys_AndroidLifecycleWatch(void *userdata, SDL_Event *event)
