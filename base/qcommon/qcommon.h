@@ -955,6 +955,11 @@ void        Com_DPrintf (char *fmt, ...);
 void        Com_Error (int code, char *fmt, ...);
 void        Com_Quit();
 int         Com_ServerState();      // this should have just been a cvar...
+
+// the server in this process, for auto aim: the next hostile creature after this entity number (0: no more) with how far
+// above its origin to aim, and whether a shot from here gets there
+int         SV_NextEnemy (int number, float *height);
+qboolean    SV_EnemyInSight (int number, CVector &from, CVector &to);
 void        Com_SetServerState (int state);
 
 unsigned    Com_BlockChecksum (void *buffer, int length);

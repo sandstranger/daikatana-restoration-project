@@ -371,6 +371,118 @@ static void CL_FinishMove (usercmd_t *cmd)
 
 /*
 =================
+CL_AutoAim
+
+Turns the view gently towards the enemy near the crosshair, whatever the
+player aims with. This is the target adhesion of DOOM 3 BFG Edition's
+idAimAssist with its numbers: one step 60 times a second, at most so many
+degrees, and at most a quarter of that. The reach is BFG's by the height of
+the eyes (46 here, 68 there). Low is BFG's own strength, the others turn
+faster and reach wider. Only with the server in this process: the others do
+not say who is an enemy.
+=================
+*/
+static cvar_t	*cl_autoaim;		// 0 off, 1 low, 2 standard, 3 high
+
+static void CL_AutoAim (void)
+{
+	static const struct
+	{
+		float	step;		// degrees
+		float	radius;		// how far from the line of sight a target may be
+	} levels[] = { { 0.0f, 0.0f }, { 0.6f, 65.0f }, { 1.5f, 87.0f }, { 3.0f, 108.0f } };
+	const float	maxshare = 0.25f;
+	const float	maxdist = 2000.0f;
+	const player_state_t	*ps = &cl.frame.playerstate;
+	const int	level = cl_autoaim->value >= 3 ? 3 : (int)cl_autoaim->value;
+	float		bestscore = -1.0f, bestshare = 0.0f, height;
+	CVector		eye, angles, forward, right, up, bestpoint;
+
+	if (level <= 0 || cls.state != ca_active || cls.key_dest != key_game || !cl.frame.valid || Com_ServerState () == 0 ||
+		cls.netchan.remote_address.type != NA_LOOPBACK || (cl_paused && cl_paused->value) ||
+		ps->pmove.pm_type != PM_NORMAL)
+	{
+		return;
+	}
+
+	// the server adds its own angles to the command's
+	angles.x = cl.viewangles.x + SHORT2ANGLE(ps->pmove.delta_angles[0]);
+	angles.y = cl.viewangles.y + SHORT2ANGLE(ps->pmove.delta_angles[1]);
+	angles.z = 0.0f;
+	if (angles.x > 180.0f)
+	{
+		angles.x -= 360.0f;
+	}
+	AngleToVectors (angles, forward, right, up);
+	eye = cl.predicted_origin + ps->viewoffset;
+
+	for (int number = SV_NextEnemy (0, &height); number; number = SV_NextEnemy (number, &height))
+	{
+		const centity_t	*cent = &cl_entities[number];
+
+		if (cent->serverframe != cl.frame.serverframe)
+		{
+			continue;		// not in sight
+		}
+
+		CVector	point = cent->lerp_origin;
+		point.z += height;
+
+		CVector	dir = point - eye;
+		const float	distance = dir.Length ();
+		if (distance < 1.0f || distance > maxdist)
+		{
+			continue;
+		}
+
+		const float	along = (dir.x * forward.x + dir.y * forward.y + dir.z * forward.z) / distance;
+		if (along <= 0.0f)
+		{
+			continue;
+		}
+
+		const float	beside = 1.0f - along * along;
+		const float	share = 1.0f - distance * (beside > 0.0f ? (float)sqrt (beside) : 0.0f) / levels[level].radius;
+		if (share <= 0.0f)
+		{
+			continue;
+		}
+
+		// mostly how directly the player looks at it, and a bit how near it is
+		const float	score = along * 0.8f + (1.0f - distance / maxdist) * 0.2f;
+		if (score <= bestscore || !SV_EnemyInSight (number, eye, point))
+		{
+			continue;
+		}
+
+		bestscore = score;
+		bestshare = share < maxshare ? share : maxshare;
+		bestpoint = point;
+	}
+
+	if (bestshare <= 0.0f)
+	{
+		return;
+	}
+
+	// two steps (30 fps) at most: more could swing past the target
+	const float	steps = cls.frametime * 60.0f < 2.0f ? cls.frametime * 60.0f : 2.0f;
+	const CVector	dir = bestpoint - eye;
+	const float	flat = (float)sqrt (dir.x * dir.x + dir.y * dir.y);
+	const float	step = levels[level].step;
+	float	yaw = (float)(atan2 (dir.y, dir.x) * 180.0 / M_PI) - angles.y;
+	float	pitch = (float)(-atan2 (dir.z, flat) * 180.0 / M_PI) - angles.x;
+
+	yaw -= 360.0f * (float)floor ((yaw + 180.0f) / 360.0f);
+	yaw = yaw > step ? step : (yaw < -step ? -step : yaw);
+	pitch = pitch > step ? step : (pitch < -step ? -step : pitch);
+
+	cl.viewangles.y += yaw * bestshare * steps;
+	cl.viewangles.x += pitch * bestshare * steps;
+}
+
+/*
+=================
 CL_CreateCmd
 =================
 */
@@ -389,6 +501,8 @@ usercmd_t CL_CreateCmd (void)
 
 	// allow mice or other external controllers to add to the move
 	IN_Move (&cmd);
+
+	CL_AutoAim ();
 
 	CL_FinishMove (&cmd);
 
@@ -455,6 +569,7 @@ void CL_InitInput (void)
 	Cmd_AddCommand ("-klook", IN_KLookUp);
 
 	cl_nodelta = Cvar_Get ("cl_nodelta", "0", 0);
+	cl_autoaim = Cvar_Get ("cl_autoaim", "0", CVAR_ARCHIVE);
 }
 
 

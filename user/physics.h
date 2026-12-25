@@ -39,6 +39,7 @@
 #define SVF_NOPUSHCOLLIDE		0x00001000  //  set primarily on items that should not collide with b-models
 #define SVF_AWARDEDEXP			0x00002000	//  Have given EXP for this entity.
 #define	SVF_ITEM				0x00004000  // SCG[3/9/00]: last minute hack for trigger tracing so sidekicks can pick up items the player points to
+#define	SVF_ENEMY				0x00008000	//	a living creature hostile to the players, for auto aim (Client_MarkEnemies in the world dll, SV_NextEnemy)
 
 #define	MAX_ENT_CLUSTERS		16
 

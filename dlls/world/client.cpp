@@ -6537,6 +6537,50 @@ void	dll_ClientBegin (userEntity_t *self, int loadgame)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+//	Client_MarkEnemies
+//
+//	For the client's auto aim (CL_AutoAim): SVF_ENEMY on every living creature
+//	that is hostile, asleep or not. Peaceful are those with nothing to attack
+//	with (workers, prisoners, surgeons, the priest, King Minos, the ferryman,
+//	fish) and those the map tells to ignore the player as long as they are not
+//	attacked (AI_IGNORE_PLAYER goes when they are, or when a script makes them
+//	aggressive). Two have no attack function and are hostile all the same: the
+//	rocket turret, which shoots in its own think, and the spy camera, which calls
+//	the others. FL_MONSTER goes first: what lacks it may have another hook.
+///////////////////////////////////////////////////////////////////////////////
+
+static void Client_MarkEnemies (userEntity_t *self)
+{
+	if (gstate->GetCvar ("cl_autoaim") <= 0)
+	{
+		return;
+	}
+
+	for (userEntity_t *ent = alist_FirstEntity (monster_list); ent; ent = alist_NextEntity (monster_list))
+	{
+		playerHook_t *hook = AI_GetPlayerHook (ent);
+		qboolean enemy = hook && (ent->flags & FL_MONSTER) && ent->health > 0 && ent->deadflag == DEAD_NO && ent->takedamage &&
+			(hook->fnAttackFunc || (ent->className &&
+			(!_stricmp (ent->className, "monster_rockgat") || !_stricmp (ent->className, "monster_cambot"))));
+
+		if (enemy && (hook->nSpawnValue & SPAWN_IGNORE_PLAYER) && (hook->ai_flags & AI_IGNORE_PLAYER) &&
+			!(ent->enemy && (ent->enemy->flags & (FL_CLIENT | FL_BOT))))
+		{
+			enemy = FALSE;
+		}
+
+		if (enemy)
+		{
+			ent->svflags |= SVF_ENEMY;
+		}
+		else
+		{
+			ent->svflags &= ~SVF_ENEMY;
+		}
+	}
+}
+
+///////////////////////////////////////////////////////////////////////////////
 //	dll_ClientBeginServerFrame
 //
 //	called when a client finishes connecting to the server
@@ -6545,6 +6589,8 @@ void	dll_ClientBegin (userEntity_t *self, int loadgame)
 
 void	dll_ClientBeginServerFrame (userEntity_t *self)
 {
+	Client_MarkEnemies (self);
+
 	//////////////////////////////////////////////////////////////////
 	//	if dead, do special stuff
 	//////////////////////////////////////////////////////////////////

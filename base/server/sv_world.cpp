@@ -821,3 +821,41 @@ int SV_GetTraceCount(void)
 	return (traceCount);
 }
 
+/*
+==================
+SV_NextEnemy
+==================
+*/
+int SV_NextEnemy (int number, float *height)
+{
+	if (Com_ServerState () != ss_game || !ge)
+	{
+		return 0;
+	}
+
+	while (++number < ge->num_edicts)
+	{
+		edict_t	*ent = EDICT_NUM(number);
+
+		if (ent->inuse && (ent->svflags & SVF_ENEMY) && !(ent->svflags & (SVF_NOCLIENT | SVF_DEADMONSTER)) &&
+			ent->solid != SOLID_NOT && ent->solid != SOLID_TRIGGER)
+		{
+			*height = ent->s.mins.z + (ent->s.maxs.z - ent->s.mins.z) * 0.6f;
+			return number;
+		}
+	}
+
+	return 0;
+}
+
+/*
+==================
+SV_EnemyInSight
+==================
+*/
+qboolean SV_EnemyInSight (int number, CVector &from, CVector &to)
+{
+	trace_t	trace = SV_TraceLine (from, to, svs.clients[0].edict, MASK_SHOT);
+
+	return trace.fraction >= 1.0f || trace.ent == EDICT_NUM(number);
+}

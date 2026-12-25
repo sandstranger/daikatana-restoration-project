@@ -32,15 +32,16 @@
 #define MOUSE_COL0_X											(MOUSE_ACTION_LEFT + 0)
 #define MOUSE_COL1_X											((MOUSE_ACTION_RIGHT + MOUSE_ACTION_LEFT) / 2 - 20)
 
-#define MOUSE_SPACING											20
+#define MOUSE_SPACING											16
 #define MOUSE_REVERSE_Y											(mouse_line_y(MA_NUM_ACTIONS) + 5)
 #define MOUSE_MOUSELOOK_Y										(MOUSE_REVERSE_Y + MOUSE_SPACING)
 #define MOUSE_LOOKSTRAFE_Y										(MOUSE_MOUSELOOK_Y + MOUSE_SPACING)
 #define MOUSE_FILTER_Y											(MOUSE_LOOKSTRAFE_Y + MOUSE_SPACING)
+#define MOUSE_AUTOAIM_Y											(MOUSE_FILTER_Y + MOUSE_SPACING)
 
 #define SLIDER_SPACING											(40)
 #define MOUSE_SENSITIVITY_X										(MOUSE_ACTION_LEFT)
-#define MOUSE_SENSITIVITY_X_Y									(MOUSE_FILTER_Y + SLIDER_SPACING)//322
+#define MOUSE_SENSITIVITY_X_Y									(MOUSE_AUTOAIM_Y + SLIDER_SPACING - 4)//322
 #define MOUSE_SENSITIVITY_Y_Y									(MOUSE_SENSITIVITY_X_Y + SLIDER_SPACING)//362
 #define MOUSE_SENSITIVITY_W										(235)
 #define MOUSE_SPEED_TOP											(MOUSE_SENSITIVITY_Y_Y + SLIDER_SPACING)
@@ -67,6 +68,7 @@ extern cvar_t *freelook;
 extern cvar_t *m_pitch;
 
 #define MOUSE_FILTER_CVAR										"m_filter"
+#define MOUSE_AUTOAIM_CVAR										"cl_autoaim"
 
 /*
 typedef enum
@@ -277,6 +279,20 @@ void CMenuSubMouse::PositionCommandHilight(int32 index)
 }
 
 
+// auto aim's strength is in its label: a click takes the next one
+static void InitAutoAimButton(CInterfaceButtonRadio &button)
+{
+	static const char *names[4] = { "Off", "Low", "Standard", "High" };
+	int32 strength = (int32)Cvar_VariableValue(MOUSE_AUTOAIM_CVAR);
+
+	bound_min(strength, 0);
+	bound_max(strength, 3);
+
+	buffer32 text("Auto Aim: %s", names[strength]);
+	button.Init(MOUSE_ACTION_LEFT, MOUSE_AUTOAIM_Y, menu_font, menu_font_bright, text);
+	button.Check(strength != 0);
+}
+
 void CMenuSubMouse::Enter()
 {
     //set up the slider controls.
@@ -323,6 +339,7 @@ void CMenuSubMouse::Enter()
     look_strafe.Init(MOUSE_ACTION_LEFT, MOUSE_LOOKSTRAFE_Y, menu_font, menu_font_bright, tongue_menu[T_MENU_MOUSE_LOOKSTRAFE]);
 
     mouse_filter.Init(MOUSE_ACTION_LEFT, MOUSE_FILTER_Y, menu_font, menu_font_bright, tongue_menu[T_MENU_MOUSE_SMOOTH]);
+    InitAutoAimButton(auto_aim);
 
     action_hilight = MA_NONE;
     selection = MA_NONE;
@@ -393,6 +410,7 @@ void CMenuSubMouse::DrawForeground()
     look_strafe.DrawForeground();
 
 	mouse_filter.DrawForeground();
+	auto_aim.DrawForeground();
 
     // sensitivty sliders
     sensitivityX.DrawForeground();
@@ -668,6 +686,7 @@ bool CMenuSubMouse::MousePos(int32 norm_x, int32 norm_y)
     if (mouse_look.MousePos(norm_x, norm_y) == true)   ret = true;
     if (look_strafe.MousePos(norm_x, norm_y) == true)   ret = true;
     if (mouse_filter.MousePos(norm_x, norm_y) == true)   ret = true;
+    if (auto_aim.MousePos(norm_x, norm_y) == true)   ret = true;
 
     if (sensitivityX.MousePos(norm_x, norm_y) == true) ret = true;
     if (sensitivityY.MousePos(norm_x, norm_y) == true) ret = true;
@@ -741,6 +760,7 @@ bool CMenuSubMouse::MouseDown(int32 norm_x, int32 norm_y)
     if (mouse_look.MouseDown(norm_x, norm_y) == true)   return true;
     if (look_strafe.MouseDown(norm_x, norm_y) == true)   return true;
     if (mouse_filter.MouseDown(norm_x, norm_y) == true)   return true;
+    if (auto_aim.MouseDown(norm_x, norm_y) == true)   return true;
 
 
     if (sensitivityX.MouseDown(norm_x, norm_y) == true) 
@@ -814,6 +834,14 @@ bool CMenuSubMouse::MouseUp(int32 norm_x, int32 norm_y)
         {
             //they clicked the mouse filter button.
 			ToggleRadioState(MOUSE_FILTER_CVAR);
+            return true;
+        }
+
+        if (auto_aim.MouseUp(norm_x, norm_y) == true)
+        {
+            //they clicked the auto aim button.  off, low, standard, high, off
+            Cvar_SetValue(MOUSE_AUTOAIM_CVAR, (float)(((int32)Cvar_VariableValue(MOUSE_AUTOAIM_CVAR) + 1) & 3));
+            InitAutoAimButton(auto_aim);
             return true;
         }
 

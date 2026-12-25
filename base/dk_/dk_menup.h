@@ -833,6 +833,7 @@ class CMenuSubMouse : public CMenuSub {
     CInterfaceButtonRadio mouse_look;
     CInterfaceButtonRadio look_strafe;
 	CInterfaceButtonRadio mouse_filter;
+    CInterfaceButtonRadio auto_aim;
     
     //the sensitivity sliders
     CInterfaceSlider sensitivityX;
