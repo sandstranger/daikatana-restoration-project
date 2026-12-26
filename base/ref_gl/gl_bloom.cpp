@@ -63,6 +63,7 @@ static PFNGLUNIFORM1FPROC pglUniform1f;
 static PFNGLUNIFORM2FPROC pglUniform2f;
 
 static GLuintBloom bloomSceneTexture;
+static GLuintBloom bloomBrightTexture;
 static GLuintBloom bloomEffectTexture;
 static GLuintBloom bloomPingTexture;
 static GLuintBloom bloomCompositeProgram;
@@ -272,13 +273,15 @@ static GLuintBloom BloomCreateProgram(const char *fragmentSource)
 /*
 ** The bloom draws on tile based GPUs without reading the window back: the world view is drawn into a framebuffer
 ** of its own (the scene: color texture + depth renderbuffer, cleared whole when bound, its depth invalidated
-** when the view is done), the bright pass and the two blur passes go to two half size framebuffers, each cleared
-** when bound, and the window gets the scene and the bloom over the view's rectangle as its first draws (its clear
+** when the view is done), the bright pass and the two blur passes go to half size framebuffers, each cleared when
+** bound (on GLES the first two are RGB565: the blur after them averages nine texels, their dithering is gone; the
+** last one, enlarged and added to the picture, keeps its 8 bits), and the window gets the scene and the bloom over the view's rectangle as its first draws (its clear
 ** comes with them, gl_tbdr.cpp). The old code copied the window to textures four times a frame
 ** (glCopyTexSubImage2D): each copy ended the render pass, stored the whole window and loaded it back.
 */
 static GLuint bloomSceneFramebuffer;
 static GLuint bloomSceneDepth;
+static GLuint bloomBrightFramebuffer;
 static GLuint bloomEffectFramebuffer;
 static GLuint bloomPingFramebuffer;
 
@@ -307,6 +310,7 @@ static void BloomDestroyTargets(void)
     if (R_TBDR_HasFramebufferObjects())
     {
         BloomDeleteFramebuffer(&bloomSceneFramebuffer);
+        BloomDeleteFramebuffer(&bloomBrightFramebuffer);
         BloomDeleteFramebuffer(&bloomEffectFramebuffer);
         BloomDeleteFramebuffer(&bloomPingFramebuffer);
         if (bloomSceneDepth)
@@ -316,6 +320,7 @@ static void BloomDestroyTargets(void)
         }
     }
     BloomDeleteTexture(&bloomSceneTexture);
+    BloomDeleteTexture(&bloomBrightTexture);
     BloomDeleteTexture(&bloomEffectTexture);
     BloomDeleteTexture(&bloomPingTexture);
     bloomWidth = 0;
@@ -324,7 +329,8 @@ static void BloomDestroyTargets(void)
     bloomSampleHeight = 0;
 }
 
-static GLuintBloom BloomCreateTexture(int width, int height)
+// half the bytes: two a pixel (GLES dithers into it, GL_DITHER is on by default). Desktop GL keeps its RGBA.
+static GLuintBloom BloomCreateTexture(int width, int height, qboolean half)
 {
     GLuintBloom texture;
 
@@ -334,7 +340,13 @@ static GLuintBloom BloomCreateTexture(int width, int height)
     qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     qglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    qglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+#ifdef __ANDROID__
+    if (half)
+        qglTexImage2D(GL_TEXTURE_2D, 0, GL_RGB565, width, height, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, NULL);
+    else
+#endif
+        qglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    (void)half;
     qglBindTexture(GL_TEXTURE_2D, 0);
 
     return texture;
@@ -391,11 +403,12 @@ static qboolean BloomCreateTargets(int width, int height)
     bloomSampleWidth = BloomSampleDimension((int)(width * scale + 0.5f), width);
     bloomSampleHeight = BloomSampleDimension((int)(height * scale + 0.5f), height);
 
-    bloomSceneTexture = BloomCreateTexture(bloomWidth, bloomHeight);
-    bloomEffectTexture = BloomCreateTexture(bloomSampleWidth, bloomSampleHeight);
-    bloomPingTexture = BloomCreateTexture(bloomSampleWidth, bloomSampleHeight);
+    bloomSceneTexture = BloomCreateTexture(bloomWidth, bloomHeight, false);
+    bloomBrightTexture = BloomCreateTexture(bloomSampleWidth, bloomSampleHeight, true);
+    bloomPingTexture = BloomCreateTexture(bloomSampleWidth, bloomSampleHeight, true);
+    bloomEffectTexture = BloomCreateTexture(bloomSampleWidth, bloomSampleHeight, false);
 
-    if (bloomSceneTexture && bloomEffectTexture && bloomPingTexture)
+    if (bloomSceneTexture && bloomBrightTexture && bloomEffectTexture && bloomPingTexture)
     {
         // 24 bit depth, as the window's
         r_fbo.GenRenderbuffers(1, &bloomSceneDepth);
@@ -403,6 +416,7 @@ static qboolean BloomCreateTargets(int width, int height)
         r_fbo.RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, bloomWidth, bloomHeight);
         r_fbo.BindRenderbuffer(GL_RENDERBUFFER, 0);
         bloomSceneFramebuffer = BloomCreateFramebuffer(bloomSceneTexture, bloomSceneDepth);
+        bloomBrightFramebuffer = BloomCreateFramebuffer(bloomBrightTexture, 0);
         bloomEffectFramebuffer = BloomCreateFramebuffer(bloomEffectTexture, 0);
         bloomPingFramebuffer = BloomCreateFramebuffer(bloomPingTexture, 0);
     }
@@ -412,7 +426,7 @@ static qboolean BloomCreateTargets(int width, int height)
     gl_state.nTexEnv[0] = -1;
     gl_state.nTMU = 0;
 
-    if (!bloomSceneFramebuffer || !bloomEffectFramebuffer || !bloomPingFramebuffer)
+    if (!bloomSceneFramebuffer || !bloomBrightFramebuffer || !bloomEffectFramebuffer || !bloomPingFramebuffer)
     {
         BloomDestroyTargets();
         return false;
@@ -626,7 +640,7 @@ void R_BloomEndScene(void)
     qglEnable(GL_TEXTURE_2D);
 
     /* Bright pass: the scene -> half-resolution bright texture. */
-    R_TBDR_BindFramebuffer(bloomEffectFramebuffer);
+    R_TBDR_BindFramebuffer(bloomBrightFramebuffer);
     R_TBDR_ClearBound();
     qglViewport(0, 0, bloomSampleWidth, bloomSampleHeight);
     qglBindTexture(GL_TEXTURE_2D, bloomSceneTexture);
@@ -640,14 +654,14 @@ void R_BloomEndScene(void)
     /* Horizontal Gaussian blur: bright -> ping. */
     R_TBDR_BindFramebuffer(bloomPingFramebuffer);
     R_TBDR_ClearBound();
-    qglBindTexture(GL_TEXTURE_2D, bloomEffectTexture);
+    qglBindTexture(GL_TEXTURE_2D, bloomBrightTexture);
     pglUseProgram(bloomBlurProgram);
     pglUniform1i(bloomBlurTextureUniform, 0);
     pglUniform2f(bloomBlurDirUniform,
                  1.0f / (float)bloomSampleWidth, 0.0f);
     BloomDrawQuad();
 
-    /* Vertical Gaussian blur: ping -> bright (cleared: its bright pass is not needed any more). */
+    /* Vertical Gaussian blur: ping -> the bloom added to the picture. */
     R_TBDR_BindFramebuffer(bloomEffectFramebuffer);
     R_TBDR_ClearBound();
     qglBindTexture(GL_TEXTURE_2D, bloomPingTexture);
