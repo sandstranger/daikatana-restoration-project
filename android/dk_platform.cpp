@@ -27,7 +27,6 @@
  * Settings from the launcher (JNA, set before SDL_main runs; read by the game and the renderer)
  * ------------------------------------------------------------------------------------------------------------- */
 static std::atomic<int> g_useGLES2{0};
-static std::atomic<int> g_onScreenControlsEnabled{0};
 // the launcher's frame pacing target (its framePacingTargetFPS, as the other engines take it): the client draws that
 // many frames a second (CL_Frame), Swappy presents them
 static std::atomic<int> g_targetFps{60};
@@ -45,16 +44,6 @@ DK_PLATFORM_API void setUseGLES2_0State(const int useGLES2_0) {
 DK_PLATFORM_API void setPathToSDLControllerDB(const char *pathToSDLControllerDB) {
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_controllerDBPath = pathToSDLControllerDB ? pathToSDLControllerDB : "";
-}
-
-// whether the launcher draws its on-screen controls: then the game reads only their virtual gamepad, otherwise
-// the real pads (base/client/in_sdl3.cpp)
-DK_PLATFORM_API void updateOnScreenControlsState(const int enabled) {
-    g_onScreenControlsEnabled.store(enabled != 0, std::memory_order_relaxed);
-}
-
-int DK_Android_OnScreenControlsEnabled(void) {
-    return g_onScreenControlsEnabled.load(std::memory_order_relaxed);
 }
 
 // the launcher's frame pacing settings, before the start

@@ -84,7 +84,7 @@ static uint32_t joy_oldbuttonstate;
 static uint32_t joy_oldpovstate;
 static int joy_numbuttons;
 
-/* Every connected gamepad is read, as one: buttons pressed on any of them, each axis from the one pushed the
+/* Every connected gamepad is read, as one: buttons pressed on any of them, each stick from the one pushed the
  * furthest. On Android the launcher's on-screen stick is a virtual gamepad of its own (it appears when the stick
  * is first touched) and a real pad can be there with it. */
 #define JOY_MAX_GAMEPADS 8
@@ -157,8 +157,12 @@ enum
     JOY_SLOTS
 };
 
+/* the second one of each pair is where it is let go: resting on a single border a trigger fired by itself and the
+ * stick ran through the menu */
 #define JOY_TRIGGER_PRESS   16384   /* half way down (SDL triggers go 0..32767) */
+#define JOY_TRIGGER_RELEASE 12288
 #define JOY_STICK_MENU      0.6f    /* how far the left stick goes to step through a menu */
+#define JOY_STICK_MENU_OFF  0.45f
 #define JOY_REPEAT_DELAY    400     /* ms, then a key repeats in the menus like a held keyboard key */
 #define JOY_REPEAT_INTERVAL 120
 
@@ -513,9 +517,6 @@ static bool IN_GamepadsEnabled(void)
 
 // what the open devices were last made to match (IN_SyncGamepads); -1: nothing yet
 static int joy_sync_enabled = -1;
-#ifdef __ANDROID__
-static int joy_sync_onscreen = -1;
-#endif
 
 static void IN_ResetGamepadState(void)
 {
@@ -562,15 +563,6 @@ static bool IN_GamepadDeviceOpen(SDL_JoystickID instance_id)
     return false;
 }
 
-#ifdef __ANDROID__
-/* With the launcher's on-screen controls on, only its virtual gamepad (the on-screen sticks) is read; with them
- * hidden, the real pads (as DOOM64-EX-Plus-Enhanced does). */
-static bool IN_GamepadAllowed(SDL_JoystickID instance_id)
-{
-    return !DK_Android_OnScreenControlsEnabled() || SDL_IsJoystickVirtual(instance_id);
-}
-#endif
-
 // a gamepad SDL has a mapping for, or a raw joystick when it has none
 static bool IN_OpenGamepadByID(SDL_JoystickID instance_id)
 {
@@ -578,10 +570,6 @@ static bool IN_OpenGamepadByID(SDL_JoystickID instance_id)
 
     if (IN_GamepadDeviceOpen(instance_id))
         return true;
-#ifdef __ANDROID__
-    if (!IN_GamepadAllowed(instance_id))
-        return false;
-#endif
     if (IN_GamepadDeviceCount() >= JOY_MAX_GAMEPADS)
         return false;
 
@@ -649,28 +637,49 @@ static int IN_RawJoystickAxis(SDL_GamepadAxis axis)
     }
 }
 
-// the axis of the device pushed the furthest that way, -32768..32767
-static Sint16 IN_GamepadAxisRaw(SDL_GamepadAxis axis)
+/* How many raw joysticks are read: none while there is a real gamepad. Nothing knows what their axes are, one that
+ * rests at an end would push the stick all the time, whatever the pad next to it does. */
+static int IN_RawJoysticksRead(void)
 {
-    Sint16 result = 0;
+    return joy_gamepad_count > 0 ? 0 : joy_raw_count;
+}
+
+static int IN_RawJoystickAxisValue(SDL_Joystick *joystick, SDL_GamepadAxis axis)
+{
+    const int rawAxis = IN_RawJoystickAxis(axis);
+    return (rawAxis >= 0 && rawAxis < SDL_GetNumJoystickAxes(joystick)) ? SDL_GetJoystickAxis(joystick, rawAxis) : 0;
+}
+
+/* A stick, -32768..32767, whole from the device where it is pushed the furthest: an axis from each would make up a
+ * direction nobody pushed */
+static void IN_GamepadStickRaw(SDL_GamepadAxis axis_x, SDL_GamepadAxis axis_y, int *x, int *y)
+{
+    int i;
+
+    *x = *y = 0;
+    for (i = 0; i < joy_gamepad_count + IN_RawJoysticksRead(); i++)
+    {
+        const bool gamepad = i < joy_gamepad_count;
+        const float px = gamepad ? SDL_GetGamepadAxis(joy_gamepads[i], axis_x)
+                                 : IN_RawJoystickAxisValue(joy_raw[i - joy_gamepad_count], axis_x);
+        const float py = gamepad ? SDL_GetGamepadAxis(joy_gamepads[i], axis_y)
+                                 : IN_RawJoystickAxisValue(joy_raw[i - joy_gamepad_count], axis_y);
+        if (px * px + py * py > (float)*x * *x + (float)*y * *y)
+        {
+            *x = (int)px;
+            *y = (int)py;
+        }
+    }
+}
+
+// a trigger, 0..32767, of the device where it is pressed the furthest
+static int IN_GamepadTriggerRaw(SDL_GamepadAxis axis)
+{
+    int result = 0;
     int i;
 
     for (i = 0; i < joy_gamepad_count; i++)
-    {
-        const Sint16 value = SDL_GetGamepadAxis(joy_gamepads[i], axis);
-        if (abs((int)value) > abs((int)result))
-            result = value;
-    }
-
-    const int rawAxis = IN_RawJoystickAxis(axis);
-    for (i = 0; rawAxis >= 0 && i < joy_raw_count; i++)
-    {
-        if (rawAxis >= SDL_GetNumJoystickAxes(joy_raw[i]))
-            continue;
-        const Sint16 value = SDL_GetJoystickAxis(joy_raw[i], rawAxis);
-        if (abs((int)value) > abs((int)result))
-            result = value;
-    }
+        result = SDL_max(result, (int)SDL_GetGamepadAxis(joy_gamepads[i], axis));
     return result;
 }
 
@@ -709,7 +718,7 @@ static bool IN_GamepadButtonDown(SDL_GamepadButton button)
         if (SDL_GetGamepadButton(joy_gamepads[i], button))
             return true;
     }
-    for (i = 0; i < joy_raw_count; i++)
+    for (i = 0; i < IN_RawJoysticksRead(); i++)
     {
         if (IN_RawJoystickButtonDown(joy_raw[i], button))
             return true;
@@ -719,13 +728,18 @@ static bool IN_GamepadButtonDown(SDL_GamepadButton button)
 
 static void IN_UpdateGamepadAxes(void)
 {
+    int x;
+    int y;
+
     if (!IN_GamepadDeviceCount())
         return;
 
-    joy_raw_values[JOY_AXIS_X] = (uint32_t)((int)IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_LEFTX) + 32768);
-    joy_raw_values[JOY_AXIS_Y] = (uint32_t)((int)IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_LEFTY) + 32768);
-    joy_raw_values[JOY_AXIS_R] = (uint32_t)((int)IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_RIGHTX) + 32768);
-    joy_raw_values[JOY_AXIS_U] = (uint32_t)((int)IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_RIGHTY) + 32768);
+    IN_GamepadStickRaw(SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, &x, &y);
+    joy_raw_values[JOY_AXIS_X] = (uint32_t)(x + 32768);
+    joy_raw_values[JOY_AXIS_Y] = (uint32_t)(y + 32768);
+    IN_GamepadStickRaw(SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, &x, &y);
+    joy_raw_values[JOY_AXIS_R] = (uint32_t)(x + 32768);
+    joy_raw_values[JOY_AXIS_U] = (uint32_t)(y + 32768);
 
     /* SDL3 exposes triggers as 0..32767 rather than centered axes. Keep them
      * neutral in the legacy six-axis map so advanced configurations do not
@@ -734,7 +748,7 @@ static void IN_UpdateGamepadAxes(void)
     joy_raw_values[JOY_AXIS_V] = 32768;
 }
 
-// one open device closed (unplugged, or no longer allowed)
+// one open device closed
 static void IN_CloseGamepadDevice(SDL_JoystickID instance_id)
 {
     int i;
@@ -776,44 +790,14 @@ static void IN_HandleGamepadRemoved(SDL_JoystickID instance_id)
         IN_OpenFirstGamepad();
 }
 
-#ifdef __ANDROID__
-// the open devices the on-screen controls' state no longer allows: the real pads once the on-screen controls are on
-static void IN_CloseDisallowedGamepads(void)
-{
-    int i;
-
-    for (i = joy_gamepad_count - 1; i >= 0; i--)
-    {
-        const SDL_JoystickID id = SDL_GetGamepadID(joy_gamepads[i]);
-        if (!IN_GamepadAllowed(id))
-            IN_CloseGamepadDevice(id);
-    }
-    for (i = joy_raw_count - 1; i >= 0; i--)
-    {
-        const SDL_JoystickID id = SDL_GetJoystickID(joy_raw[i]);
-        if (!IN_GamepadAllowed(id))
-            IN_CloseGamepadDevice(id);
-    }
-}
-#endif
-
-/* The open devices made to match what is allowed when that changes: gamepads turned on or off (in_joystick on the
- * desktop), the on-screen controls shown or hidden (Android; the launcher says it before the game starts, this
- * holds whatever the order). Connections and disconnections themselves come as SDL events (IN_PumpEventsInternal):
- * nothing is polled. */
+/* The open devices made to match in_joystick when it changes (on the desktop). Connections and disconnections
+ * themselves come as SDL events (IN_PumpEventsInternal): nothing is polled. */
 static void IN_SyncGamepads(void)
 {
     const int enabled = IN_GamepadsEnabled() ? 1 : 0;
-#ifdef __ANDROID__
-    const int onscreen = DK_Android_OnScreenControlsEnabled() ? 1 : 0;
 
-    if (enabled == joy_sync_enabled && onscreen == joy_sync_onscreen)
-        return;
-    joy_sync_onscreen = onscreen;
-#else
     if (enabled == joy_sync_enabled)
         return;
-#endif
     joy_sync_enabled = enabled;
 
     if (!enabled)
@@ -821,9 +805,6 @@ static void IN_SyncGamepads(void)
         IN_CloseGamepad();
         return;
     }
-#ifdef __ANDROID__
-    IN_CloseDisallowedGamepads();
-#endif
     IN_OpenFirstGamepad();
 }
 
@@ -945,8 +926,7 @@ static void IN_PumpEventsInternal(void)
             break;
 #endif
 
-        /* Hotplug: a pad connected, or the on-screen sticks' virtual pad attached when a stick is first touched.
-           With the on-screen controls on only a virtual pad is taken (IN_OpenGamepadByID). */
+        // Hotplug: a pad connected, or the on-screen sticks' virtual pad attached when a stick is first touched
         case SDL_EVENT_GAMEPAD_ADDED:
             if (IN_GamepadsEnabled())
                 IN_OpenGamepadByID(event.gdevice.which);
@@ -1251,21 +1231,12 @@ void IN_StartupJoystick(void)
 
     // what the startup matched: IN_SyncGamepads acts from the next change on
     joy_sync_enabled = IN_GamepadsEnabled() ? 1 : 0;
-#ifdef __ANDROID__
-    joy_sync_onscreen = DK_Android_OnScreenControlsEnabled() ? 1 : 0;
-#endif
 
     cv = Cvar_Get("in_initjoy", "1", CVAR_NOSET);
     if (!cv->value || !joy_sync_enabled)
         return;
 
     IN_OpenFirstGamepad();
-}
-
-static float IN_GamepadAxis(SDL_GamepadAxis axis)
-{
-    const float value = (float)IN_GamepadAxisRaw(axis) / 32767.0f;
-    return value < -1.0f ? -1.0f : (value > 1.0f ? 1.0f : value);
 }
 
 static bool IN_GamepadSlotDown(int slot)
@@ -1279,8 +1250,11 @@ static bool IN_GamepadSlotDown(int slot)
     case JOY_SLOT_DPAD_RIGHT:    return IN_GamepadButtonDown(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
     case JOY_SLOT_DPAD_DOWN:     return IN_GamepadButtonDown(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
     case JOY_SLOT_DPAD_LEFT:     return IN_GamepadButtonDown(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-    case JOY_SLOT_LEFT_TRIGGER:  return IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > JOY_TRIGGER_PRESS;
-    case JOY_SLOT_RIGHT_TRIGGER: return IN_GamepadAxisRaw(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > JOY_TRIGGER_PRESS;
+    case JOY_SLOT_LEFT_TRIGGER:
+    case JOY_SLOT_RIGHT_TRIGGER:
+        return IN_GamepadTriggerRaw(slot == JOY_SLOT_LEFT_TRIGGER ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER
+                                                                  : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) >
+               (joy_sent_key[slot] ? JOY_TRIGGER_RELEASE : JOY_TRIGGER_PRESS);
     default:
         break;
     }
@@ -1288,12 +1262,17 @@ static bool IN_GamepadSlotDown(int slot)
     // the left stick steps through the menus only
     if (!IN_GamepadDrivesMenu())
         return false;
+
+    const float border = 32767.0f * (joy_sent_key[slot] ? JOY_STICK_MENU_OFF : JOY_STICK_MENU);
+    int x;
+    int y;
+    IN_GamepadStickRaw(SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, &x, &y);
     switch (slot)
     {
-    case JOY_SLOT_STICK_UP:    return IN_GamepadAxis(SDL_GAMEPAD_AXIS_LEFTY) < -JOY_STICK_MENU;
-    case JOY_SLOT_STICK_RIGHT: return IN_GamepadAxis(SDL_GAMEPAD_AXIS_LEFTX) > JOY_STICK_MENU;
-    case JOY_SLOT_STICK_DOWN:  return IN_GamepadAxis(SDL_GAMEPAD_AXIS_LEFTY) > JOY_STICK_MENU;
-    case JOY_SLOT_STICK_LEFT:  return IN_GamepadAxis(SDL_GAMEPAD_AXIS_LEFTX) < -JOY_STICK_MENU;
+    case JOY_SLOT_STICK_UP:    return y < -border;
+    case JOY_SLOT_STICK_RIGHT: return x > border;
+    case JOY_SLOT_STICK_DOWN:  return y > border;
+    case JOY_SLOT_STICK_LEFT:  return x < -border;
     default:                   return false;
     }
 }
@@ -1354,17 +1333,32 @@ void IN_Commands(void)
     IN_GamepadMenuCursor(now);
 }
 
-// a stick axis past the dead zone, rescaled to 0..1 from there
-static float IN_GamepadStick(SDL_GamepadAxis axis)
+/* A stick past the dead zone, its length rescaled to 0..1 from there and raised to the exponent (above 1: finer near
+ * the middle), its direction as it is. The dead zone and the curve are of the stick, not of each axis: on their own the
+ * axes made a cross where only one of them moved, and bent every direction towards the nearest axis - pushed at
+ * 30 degrees the view turned at 14. Many sticks do not reach 1 at their edge: from JOY_FULL_PUSH on they count as fully pushed. */
+#define JOY_FULL_PUSH 0.95f
+
+static void IN_GamepadStick(SDL_GamepadAxis axis_x, SDL_GamepadAxis axis_y, float exponent, float *x, float *y)
 {
     const float deadzone = (joy_deadzone != NULL) ? SDL_clamp(joy_deadzone->value, 0.0f, 0.9f) : 0.15f;
-    const float value = IN_GamepadAxis(axis);
-    const float magnitude = fabsf(value);
+    int raw_x;
+    int raw_y;
 
-    if (magnitude <= deadzone)
-        return 0.0f;
-    const float scaled = (magnitude - deadzone) / (1.0f - deadzone);
-    return value < 0.0f ? -scaled : scaled;
+    IN_GamepadStickRaw(axis_x, axis_y, &raw_x, &raw_y);
+    *x = (float)raw_x / 32767.0f;
+    *y = (float)raw_y / 32767.0f;
+
+    const float length = sqrtf(*x * *x + *y * *y);
+    if (length <= deadzone)
+    {
+        *x = *y = 0.0f;
+        return;
+    }
+    const float push = SDL_min((length - deadzone) / (JOY_FULL_PUSH - deadzone), 1.0f);
+    const float scale = powf(push, exponent) / length;
+    *x *= scale;
+    *y *= scale;
 }
 
 /* The right stick moves the DKM menus' cursor like a mouse (the left stick and the d-pad step from control to
@@ -1387,15 +1381,14 @@ static void IN_GamepadMenuCursor(unsigned now)
         return;
     }
 
-    float x = IN_GamepadStick(SDL_GAMEPAD_AXIS_RIGHTX);
-    float y = IN_GamepadStick(SDL_GAMEPAD_AXIS_RIGHTY);
+    float x;
+    float y;
+    IN_GamepadStick(SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, 2.0f, &x, &y);
     if (x == 0.0f && y == 0.0f)
     {
         carry_x = carry_y = 0.0f;
         return;
     }
-    x *= fabsf(x);
-    y *= fabsf(y);
 
     const float pixels = JOY_MENU_CURSOR_SPEED * (float)viddef.height * (float)elapsed / 1000.0f;
     const float fx = x * pixels + carry_x;
@@ -1421,15 +1414,15 @@ static void IN_JoyMoveTwinStick(usercmd_t *cmd)
     else
         speed = 1.0f;
 
-    const float side = IN_GamepadStick(SDL_GAMEPAD_AXIS_LEFTX);
-    const float forward = -IN_GamepadStick(SDL_GAMEPAD_AXIS_LEFTY);
+    float side;
+    float back;
+    IN_GamepadStick(SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, 1.0f, &side, &back);
     cmd->sidemove += side * moveScale * speed * cl_sidespeed->value;
-    cmd->forwardmove += forward * moveScale * speed * cl_forwardspeed->value;
+    cmd->forwardmove -= back * moveScale * speed * cl_forwardspeed->value;
 
-    float yaw = IN_GamepadStick(SDL_GAMEPAD_AXIS_RIGHTX);
-    float pitch = IN_GamepadStick(SDL_GAMEPAD_AXIS_RIGHTY);
-    yaw *= fabsf(yaw);
-    pitch *= fabsf(pitch);
+    float yaw;
+    float pitch;
+    IN_GamepadStick(SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, 2.0f, &yaw, &pitch);
     if (joy_invert_y != NULL && joy_invert_y->value)
         pitch = -pitch;
 
@@ -1640,9 +1633,6 @@ void IN_Shutdown(void)
 {
     IN_CloseGamepad();
     joy_sync_enabled = -1;
-#ifdef __ANDROID__
-    joy_sync_onscreen = -1;
-#endif
     IN_DeactivateMouse();
 
     g_sdl_window = NULL;
