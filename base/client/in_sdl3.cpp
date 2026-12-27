@@ -104,10 +104,8 @@ static bool mouseinitialized;
 qboolean in_appactive;
 static int mouse_buttons = 3;
 static int mouse_oldbuttonstate;
-static int mouse_x;
-static int mouse_y;
-static int old_mouse_x;
-static int old_mouse_y;
+static float old_mouse_x;   // the last frame's motion, for m_filter
+static float old_mouse_y;
 static int mx_accum;
 static int my_accum;
 
@@ -994,7 +992,6 @@ void IN_ActivateMouse(void)
                               (float)viddef.height * 0.5f);
 
         old_mouse_x = old_mouse_y = 0;
-        mouse_x = mouse_y = 0;
         mx_accum = my_accum = 0;
     }
 
@@ -1089,7 +1086,6 @@ static void IN_MouseMove(usercmd_t *cmd)
     float fmy;
     int mx;
     int my;
-    static int zerocount;
 
     if (cls.key_dest == key_menu)
     {
@@ -1106,16 +1102,16 @@ static void IN_MouseMove(usercmd_t *cmd)
         SDL_GetRelativeMouseState(&fmx, &fmy);
 
     {
-        /* SDL3 reports fractional motion: what does not make a whole step yet is carried to the next frame
-           instead of dropped (slow touch, gyro and high resolution mice move less than a step per frame) */
+        /* What takes whole steps: the rest that does not make one yet is carried to the next frame instead of dropped
+           (slow touch, gyro and high resolution mice move less than a step per frame) */
         static float carry_x;
         static float carry_y;
-        fmx += carry_x;
-        fmy += carry_y;
-        mx = (int)fmx;
-        my = (int)fmy;
-        carry_x = fmx - (float)mx;
-        carry_y = fmy - (float)my;
+        const float x = fmx + carry_x;
+        const float y = fmy + carry_y;
+        mx = (int)x;
+        my = (int)y;
+        carry_x = x - (float)mx;
+        carry_y = y - (float)my;
     }
 
     if (CIN_GCE_MouseMove(mx, my) == 1)
@@ -1123,49 +1119,35 @@ static void IN_MouseMove(usercmd_t *cmd)
 
     DKM_MouseMove(mx, my);
 
-    if ((mx == 0) && (my == 0))
-    {
-        zerocount++;
-        if (zerocount == 1)
-        {
-            mx = old_mouse_x;
-            my = old_mouse_y;
-        }
-    }
-    else
-    {
-        zerocount = 0;
-    }
-
-    if (!mx && !my)
-        return;
+    /* The view turns by the motion as it is, fractions and all. The last motion was done once more in the first frame
+       without one, and what was left was cut to whole steps: how far a finger turned the view depended on how its way
+       fell on the frames (a slow one 12 degrees where a fast one made 17). */
+    float vx = fmx;
+    float vy = fmy;
 
     if (m_filter->value)
     {
-        mouse_x = (mx + old_mouse_x) / 2;
-        mouse_y = (my + old_mouse_y) / 2;
+        vx = (fmx + old_mouse_x) * 0.5f;
+        vy = (fmy + old_mouse_y) * 0.5f;
     }
-    else
-    {
-        mouse_x = mx;
-        mouse_y = my;
-    }
+    old_mouse_x = fmx;
+    old_mouse_y = fmy;
 
-    old_mouse_x = mx;
-    old_mouse_y = my;
+    if (vx == 0.0f && vy == 0.0f)
+        return;
 
-    mouse_x = (int)(mouse_x * sensitivity->value);
-    mouse_y = (int)(mouse_y * sensitivity->value);
+    vx *= sensitivity->value;
+    vy *= sensitivity->value;
 
     if ((in_strafe.state & 1) || (lookstrafe->value && mlooking))
-        cmd->sidemove += m_side->value * mouse_x;
+        cmd->sidemove += m_side->value * vx;
     else
-        cl.viewangles.y -= m_yaw->value * mouse_x;
+        cl.viewangles.y -= m_yaw->value * vx;
 
     if ((mlooking || freelook->value) && !(in_strafe.state & 1))
-        cl.viewangles.x += m_pitch->value * mouse_y;
+        cl.viewangles.x += m_pitch->value * vy;
     else
-        cmd->forwardmove -= m_forward->value * mouse_y;
+        cmd->forwardmove -= m_forward->value * vy;
 }
 
 static uint32_t *RawValuePointer(int axis)
@@ -1731,7 +1713,6 @@ void IN_MenuMouseSetup(void)
     SDL_WarpMouseInWindow(g_sdl_window, (float)viddef.width * 0.5f,
                           (float)viddef.height * 0.5f);
     old_mouse_x = old_mouse_y = 0;
-    mouse_x = mouse_y = 0;
     mx_accum = my_accum = 0;
     SDL_HideCursor();
 }
@@ -1745,7 +1726,6 @@ void IN_MenuMouseRelease(void)
         SDL_GetRelativeMouseState(NULL, NULL);
     }
     old_mouse_x = old_mouse_y = 0;
-    mouse_x = mouse_y = 0;
     mx_accum = my_accum = 0;
 
     /* Never expose the Windows cursor while the game is fullscreen. */
