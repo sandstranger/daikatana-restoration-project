@@ -989,6 +989,8 @@ void AI_GetEndNodeTrainNodes( NODEHEADER_PTR pNodeHeader, PATHNODE_PTR pFirstTra
 	while ( path )
 	{
 		MAPNODE_PTR pNode = NODE_GetNode( pNodeHeader, path->nNodeIndex );
+		if ( !pNode )
+			break;
 		if ( !(pNode->node_type & NODETYPE_TRAIN) )
 		{
 			pAfterTrainNode = pNode;
@@ -3494,7 +3496,7 @@ void AI_Pain( userEntity_t *self )
 		AI_RemoveCurrentTask( self );
 	}
 
-	if ( !hook->cur_sequence || !strstr(hook->cur_sequence->animation_name, "hit") )
+	if ( !hook->cur_sequence || !strstr(AI_SequenceName(hook), "hit") )
     {
         AI_RemoveCurrentTask( self );
     }
@@ -4066,7 +4068,7 @@ void AI_Die( userEntity_t *self )
 		self->velocity.Zero();
 	self->avelocity.Zero();
 	self->ang_speed.Zero();
-	if ( hook->cur_sequence && !strstr( hook->cur_sequence->animation_name, "die" ) )
+	if ( hook->cur_sequence && !strstr( AI_SequenceName(hook), "die" ) )
 	{
 		// waiting for the current sequence to finish
 		if ( self->s.frameInfo.frameState & FRSTATE_LAST ||
@@ -4561,6 +4563,11 @@ void AI_RunAway( userEntity_t *self )
 		if(hook->pPathList && hook->pPathList->nPathLength > 1)
 		{
 			AI_Move( self );
+		}
+		else
+		if ( !hook->pPathList || !self->enemy )
+		{
+			AI_RemoveCurrentTask( self, FALSE );
 		}
 		else
 		if ( !hook->pPathList->pPath )
@@ -5361,7 +5368,7 @@ void AI_Idle( userEntity_t *self )
 	
 	if(self->flags & FL_CINEMATIC)
 	{
-		if(hook && hook->cur_sequence && hook->cur_sequence->animation_name && (strstr(hook->cur_sequence->animation_name,"walk") || strstr(hook->cur_sequence->animation_name,"run")))
+		if(hook && hook->cur_sequence && hook->cur_sequence->animation_name && (strstr(AI_SequenceName(hook),"walk") || strstr(AI_SequenceName(hook),"run")))
 		{
 			AI_ForceSequence( self, "amba", FRAME_LOOP );
 		}
@@ -5736,7 +5743,7 @@ int AI_StartMoveForWalkingUnit( userEntity_t *self )
         {
 			char szAnimation[16];
 			AI_SelectCrouchMovingAnimation( self, szAnimation );
-            //if ( !hook->cur_sequence) //|| _stricmp( hook->cur_sequence->animation_name, szAnimation ) != 0 )
+            //if ( !hook->cur_sequence) //|| _stricmp( AI_SequenceName(hook), szAnimation ) != 0 )
             //{
 			    if ( AI_ForceSequence(self, szAnimation, FRAME_LOOP) == FALSE )
 			    {
@@ -5753,9 +5760,9 @@ int AI_StartMoveForWalkingUnit( userEntity_t *self )
 			if(AI_IsSidekick(hook) && self->waterlevel > 2)
 				strcpy(szAnimation,"swim");
 
-            if ( !hook->cur_sequence || _stricmp( hook->cur_sequence->animation_name, szAnimation ) != 0 )
+            if ( !hook->cur_sequence || _stricmp( AI_SequenceName(hook), szAnimation ) != 0 )
             {
-				if( !hook->cur_sequence || !strstr( hook->cur_sequence->animation_name, "hit" ))
+				if( !hook->cur_sequence || !strstr( AI_SequenceName(hook), "hit" ))
 				{
 					if ( AI_ForceSequence(self, szAnimation, FRAME_LOOP) == FALSE )
 					{
@@ -5788,7 +5795,7 @@ int AI_StartMoveForWalkingUnit( userEntity_t *self )
 			// NSS[2/16/00]:Swim Stuff
 			if(AI_IsSidekick(hook) && self->waterlevel > 2)
 				strcpy(szAnimation,"swim");
-            if ( !hook->cur_sequence || _stricmp( hook->cur_sequence->animation_name, szAnimation ) != 0 )
+            if ( !hook->cur_sequence || _stricmp( AI_SequenceName(hook), szAnimation ) != 0 )
             {
                 if ( AI_ForceSequence(self, szAnimation, FRAME_LOOP) == FALSE )
 			    {
@@ -10354,7 +10361,7 @@ void AI_FollowWalking( userEntity_t *self )
 	playerHook_t *hook = AI_GetPlayerHook( self );
 
 	// NSS[12/20/99]:Trap for non-started walking animations
-	if((!AI_IsStateWalking(hook) || !strstr( hook->cur_sequence->animation_name, "walk" )) && AI_IsSidekick(hook))
+	if((!AI_IsStateWalking(hook) || !strstr( AI_SequenceName(hook), "walk" )) && AI_IsSidekick(hook))
 	{
 		AI_SetStateWalking(hook);
 		if(!SIDEKICK_StartAnimation(self, "walk"))
@@ -10543,13 +10550,13 @@ void AI_FollowRunning( userEntity_t *self )
 		AI_SetStateRunning(hook);
 		if(self->waterlevel > 2)
 		{
-			if(!strstr( hook->cur_sequence->animation_name, "swim" ))
+			if(!strstr( AI_SequenceName(hook), "swim" ))
 			{
 				if(!SIDEKICK_StartAnimation(self, "swim"))
 					return;
 			}
 		}
-		else if(!strstr( hook->cur_sequence->animation_name, "walk" ))
+		else if(!strstr( AI_SequenceName(hook), "walk" ))
 		{
 			if(!SIDEKICK_StartAnimation(self, "run"))
 				return;	
@@ -10754,13 +10761,13 @@ void AI_FollowSidekickWalking( userEntity_t *self )
 		AI_SetStateWalking(hook);
 		if(self->waterlevel > 2)
 		{
-			if(!strstr( hook->cur_sequence->animation_name, "swim" ))
+			if(!strstr( AI_SequenceName(hook), "swim" ))
 			{
 				if(!SIDEKICK_StartAnimation(self, "swim"))
 					return;
 			}
 		}
-		else if(!strstr( hook->cur_sequence->animation_name, "walk" ))
+		else if(!strstr( AI_SequenceName(hook), "walk" ))
 		{
 			if(!SIDEKICK_StartAnimation(self, "walk"))
 				return;	
@@ -11039,7 +11046,7 @@ void AI_FollowSidekickRunning( userEntity_t *self )
 	playerHook_t *hook = AI_GetPlayerHook( self );
 
 	// NSS[12/20/99]:Trap for non-started running animations
-	if((!AI_IsStateRunning(hook) || !strstr( hook->cur_sequence->animation_name, "run" )) && AI_IsSidekick(hook))
+	if((!AI_IsStateRunning(hook) || !strstr( AI_SequenceName(hook), "run" )) && AI_IsSidekick(hook))
 	{
 		AI_SetStateRunning(hook);
 		if(!SIDEKICK_StartAnimation(self, "run"))
@@ -11509,7 +11516,7 @@ void AI_MoveToLocation( userEntity_t *self )
 	{
 		if(hook)
 		{
-			if(hook->cur_sequence && (strstr(hook->cur_sequence->animation_name,"walk")||strstr(hook->cur_sequence->animation_name,"run")))
+			if(hook->cur_sequence && (strstr(AI_SequenceName(hook),"walk")||strstr(AI_SequenceName(hook),"run")))
 			{
 				AI_ForceSequence(self,hook->cur_sequence,FRAME_LOOP);
 			}
@@ -11792,7 +11799,7 @@ void AI_MoveToExactLocation( userEntity_t *self )
 		//AI_SetVelocity( self, forward, (fSpeed * fScale) );
 		if(fScale < 32.0f)
 		{
-			if(!strstr(hook->cur_sequence->animation_name,"walk"))
+			if(!strstr(AI_SequenceName(hook),"walk"))
 			{
 			   AI_SelectWalkingAnimation( self, szAnimation );
 				frameData_t *pSequence = FRAMES_GetSequence( self, szAnimation );
@@ -15202,6 +15209,60 @@ void AI_AddTasksToScriptAction( userEntity_t *self, CScriptAction *pScriptAction
 
 // ----------------------------------------------------------------------------
 //
+// Name:		AI_GetScriptEntity
+// Description:
+//		The entity a script without a unique id runs on. The tasks work on a playerHook_t; a trigger, a button or a
+//		door that starts such a script has a smaller hook of its own (e1m1b's trigger_script: the goals went over the
+//		memory behind it). An entity made for the moment runs it then
+// Input:		userEntity_t *self	=> who starts the script
+// Output:		self, the runner, or NULL
+//
+// ----------------------------------------------------------------------------
+static void AI_ScriptRunnerThink( userEntity_t *self )
+{
+	playerHook_t *hook = AI_GetPlayerHook( self );
+
+	if ( hook && hook->pGoals )
+	{
+		GOALSTACK_Delete( hook->pGoals );
+		hook->pGoals = NULL;
+	}
+
+	gstate->RemoveEntity( self );
+}
+
+static userEntity_t *AI_GetScriptEntity( userEntity_t *self )
+{
+	if ( !self->userHook || (self->flags & ( FL_MONSTER | FL_BOT | FL_CLIENT )) || (self->svflags & SVF_MONSTER) )
+	{
+		return self;
+	}
+
+	userEntity_t *pRunner = gstate->SpawnEntity();
+	if ( !pRunner )
+	{
+		return NULL;
+	}
+
+	pRunner->className	= "ai_script_runner";
+	pRunner->s.origin	= self->s.origin;
+	pRunner->s.angles	= self->s.angles;
+	AI_InitMonster( pRunner, TYPE_CINE_ONLY );
+
+	// nobody sees it, touches it or takes it for a monster
+	pRunner->flags		= FL_NOSAVE;
+	pRunner->svflags	= SVF_NOCLIENT;
+	pRunner->solid		= SOLID_NOT;
+	pRunner->movetype	= MOVETYPE_NONE;
+	pRunner->takedamage	= DAMAGE_NO;
+	pRunner->think		= AI_ScriptRunnerThink;
+	pRunner->nextthink	= gstate->time + 0.1f;
+
+	return pRunner;
+}
+
+// ----------------------------------------------------------------------------
+//
 // Name:		AI_AddNewScriptActionGoal
 // Description:
 // Input:
@@ -15234,6 +15295,12 @@ int AI_AddNewScriptActionGoal( userEntity_t *self, char *szScriptAction, int bUs
 		if ( !pEntity )
 		{
 			pEntity = self;
+		}
+
+		pEntity = AI_GetScriptEntity( pEntity );
+		if ( !pEntity )
+		{
+			return FALSE;
 		}
 
 		if ( _stricmp( pEntity->className, "player" ) == 0 )
@@ -15328,6 +15395,12 @@ int AI_AddScriptActionGoal( userEntity_t *self, char *szScriptAction,
 		if ( !pEntity )
 		{
 			pEntity = self;
+		}
+
+		pEntity = AI_GetScriptEntity( pEntity );
+		if ( !pEntity )
+		{
+			return FALSE;
 		}
 
 		if ( _stricmp( pEntity->className, "player" ) == 0 )
@@ -15971,7 +16044,7 @@ void AI_StartSnipe( userEntity_t *self )
 	GOALSTACK_PTR pGoalStack = AI_GetCurrentGoalStack( hook );
 	_ASSERTE( GOALSTACK_GetCurrentTaskType( pGoalStack ) == TASKTYPE_SNIPE );
 
-	if ( hook->cur_sequence && strstr( hook->cur_sequence->animation_name, "run" ) )
+	if ( hook->cur_sequence && strstr( AI_SequenceName(hook), "run" ) )
 	{
 		char szAnimation[16];
 		AI_SelectAmbientAnimation( self, szAnimation );
@@ -17249,7 +17322,7 @@ __inline static void AI_ContinueAttack( userEntity_t *self )
 	    // make sure the current sequence is an attack sequence
 	    // attack animations are named, "ataka", "atakb", "atakc", etc
 	    if ( strlen( hook->cur_sequence->animation_name ) == 5 && 
-		     strstr( hook->cur_sequence->animation_name, "atak" )
+		     strstr( AI_SequenceName(hook), "atak" )
 	       )
 	    {
 		    // do the attack sequence
@@ -17312,8 +17385,8 @@ void AI_StartFinishCurrentSequence( userEntity_t *self )
 	GOALSTACK_PTR pGoalStack = AI_GetCurrentGoalStack( hook );
 	_ASSERTE( GOALSTACK_GetCurrentTaskType( pGoalStack ) == TASKTYPE_FINISHCURRENTSEQUENCE );
 
-	if ( strstr( hook->cur_sequence->animation_name, "run" ) || 
-		 strstr( hook->cur_sequence->animation_name, "walk" ) )
+	if ( strstr( AI_SequenceName(hook), "run" ) || 
+		 strstr( AI_SequenceName(hook), "walk" ) )
 	{
 		// check for no ground condition
 		float fSpeed = AI_ComputeMovingSpeed( hook ) * 0.75f;
@@ -17370,8 +17443,8 @@ void AI_FinishCurrentSequence( userEntity_t *self )
 		return;
 	}
 
-	if ( strstr( hook->cur_sequence->animation_name, "run" ) || 
-		 strstr( hook->cur_sequence->animation_name, "walk" ) )
+	if ( strstr( AI_SequenceName(hook), "run" ) || 
+		 strstr( AI_SequenceName(hook), "walk" ) )
 	{
 		// check for no ground condition
 		float fSpeed = AI_ComputeMovingSpeed( hook ) * 0.75f;
@@ -19337,7 +19410,7 @@ void AI_ActionDie( userEntity_t *self )
 	AIDATA_PTR pAIData = TASK_GetData(pCurrentTask);
 	_ASSERTE( pAIData->pString );
 
-	if ( _stricmp( hook->cur_sequence->animation_name, pAIData->pString ) != 0 )
+	if ( _stricmp( AI_SequenceName(hook), pAIData->pString ) != 0 )
 	{
 		// waiting for the current sequence to finish
 		if ( self->s.frameInfo.frameState & FRSTATE_LAST ||
@@ -19467,12 +19540,12 @@ void AI_ActionPlayAnimation( userEntity_t *self )
 
 	if ( _stricmp( self->className, "monster_cryotech" ) == 0 )
 	{
-		if ( _stricmp( hook->cur_sequence->animation_name, "bambb" ) == 0 )
+		if ( _stricmp( AI_SequenceName(hook), "bambb" ) == 0 )
 		{
 			cryotech_bambb( self );
 		}
 		else
-		if ( _stricmp( hook->cur_sequence->animation_name, "bambc" ) == 0 )
+		if ( _stricmp( AI_SequenceName(hook), "bambc" ) == 0 )
 		{
 			cryotech_bambc( self );
 		}
@@ -20350,7 +20423,7 @@ void AI_ActionAttack( userEntity_t *self )
 
         AI_FaceTowardPoint( self, destPoint );
 
-        if ( !strstr( hook->cur_sequence->animation_name, "atak" ) )
+        if ( !strstr( AI_SequenceName(hook), "atak" ) )
         {
             if ( AI_IsFacingTowardPoint( self, destPoint ) )
             {
@@ -20707,7 +20780,7 @@ void AI_StartStopEntityTask( userEntity_t *self )
 	GOALSTACK_PTR pGoalStack = AI_GetCurrentGoalStack( hook );
 	_ASSERTE( GOALSTACK_GetCurrentTaskType( pGoalStack ) == TASKTYPE_STOPENTITY );
 
-	if ( !strstr( hook->cur_sequence->animation_name, "amb" ) && AI_IsEndAnimation(self) )
+	if ( !strstr( AI_SequenceName(hook), "amb" ) && AI_IsEndAnimation(self) )
     {
 	    char szAnimation[16];
 	    AI_SelectAmbientAnimation( self, szAnimation );
@@ -23772,7 +23845,8 @@ int AI_HandleTrainUse( userEntity_t *self, NODEHEADER_PTR pNodeHeader,
 				if(VectorDistance(self->s.origin,pTrain->s.origin) < 64.0f)
 				{
 					AI_AddNewTask( self, TASKTYPE_ACTIVATESWITCH, pSwitchForTrain );
-					AI_AddNewTask( self, TASKTYPE_WAITFORTRAINTOCOME, pEndTrainNode->nIndex );
+					if ( pEndTrainNode )
+						AI_AddNewTask( self, TASKTYPE_WAITFORTRAINTOCOME, pEndTrainNode->nIndex );
 					bRetValue = TRUE;
 				}
 				else
@@ -23795,7 +23869,8 @@ int AI_HandleTrainUse( userEntity_t *self, NODEHEADER_PTR pNodeHeader,
 								pNearNode = pNode;
 							}
 						}
-						AI_AddNewTask( self, TASKTYPE_MOVETOLOCATION, pNearNode->position );
+						if ( pNearNode )
+							AI_AddNewTask( self, TASKTYPE_MOVETOLOCATION, pNearNode->position );
 						AI_AddNewTask( self, TASKTYPE_WAIT, 3.0f );
 						AI_AddNewTask( self, TASKTYPE_WAITFORTRAINTOSTOP,pTrain);
 						AI_StartWait(self);
@@ -23820,8 +23895,10 @@ int AI_HandleTrainUse( userEntity_t *self, NODEHEADER_PTR pNodeHeader,
 				}
 				_ASSERTE( pNearNode );
 				AI_AddNewTask( self, TASKTYPE_WAIT, 0.25f );
-				AI_AddNewTask( self, TASKTYPE_MOVETOLOCATION, pNearNode->position );
-				AI_AddNewTask( self, TASKTYPE_WAITFORTRAINTOCOME, pEndTrainNode->nIndex );
+				if ( pNearNode )
+					AI_AddNewTask( self, TASKTYPE_MOVETOLOCATION, pNearNode->position );
+				if ( pEndTrainNode )
+					AI_AddNewTask( self, TASKTYPE_WAITFORTRAINTOCOME, pEndTrainNode->nIndex );
 				bRetValue = TRUE;
 			}
 		}
@@ -23911,7 +23988,8 @@ int AI_HandleTrainUse( userEntity_t *self, NODEHEADER_PTR pNodeHeader,
 						pNearNode = pNode;
 					}
 				}
-				AI_AddNewTask( self, TASKTYPE_MOVETOLOCATION, pNearNode->position );
+				if ( pNearNode )
+					AI_AddNewTask( self, TASKTYPE_MOVETOLOCATION, pNearNode->position );
 				AI_AddNewTask( self, TASKTYPE_WAIT, 3.0f );
 				AI_AddNewTask( self, TASKTYPE_WAITFORTRAINTOSTOP,pTrain);
 				AI_StartWait(self);
@@ -25449,12 +25527,12 @@ float AI_ComputeMovingSpeed( playerHook_t *hook )
 	if ( hook->pMovingAnimation )
 	{
 		_ASSERTE( hook->cur_sequence );
-        if ( strstr( hook->cur_sequence->animation_name, "run" ) )
+        if ( strstr( AI_SequenceName(hook), "run" ) )
 		{
 			fSpeed = hook->run_speed;
 		}
 		else
-		if ( strstr( hook->cur_sequence->animation_name, "walk" ) )
+		if ( strstr( AI_SequenceName(hook), "walk" ) )
 		{
 			fSpeed = hook->walk_speed;
 		}
@@ -26087,7 +26165,7 @@ void AI_EndCrouching( userEntity_t *self )
     }
     else
     {
-	    char szAnimation[16];
+	    char szAnimation[16] = "";	// (none of the states below: no animation)
         if ( AI_IsStateIdle( hook ) )
         {
 		    AI_SelectAmbientAnimation( self, szAnimation );
@@ -26103,7 +26181,8 @@ void AI_EndCrouching( userEntity_t *self )
 		    AI_SelectRunningAnimation( self, szAnimation );
         }
 
-        AI_ForceSequence( self, szAnimation, FRAME_LOOP );
+        if ( szAnimation[0] )
+            AI_ForceSequence( self, szAnimation, FRAME_LOOP );
     }
 }
 

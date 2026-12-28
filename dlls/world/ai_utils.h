@@ -51,6 +51,18 @@ void door_use(userEntity_t *self, userEntity_t *other, userEntity_t *activator);
 
 int AI_IsGroundBelowBetween( userEntity_t *self, CVector &point1, CVector &point2, float fCheckGroundDistance = CHECK_GROUND_DISTANCE );
 playerHook_t *AI_GetPlayerHook( userEntity_t *self );
+
+// the hook of somebody who can be an enemy. (An enemy that is gone can have become a rocket: its hook is another one.)
+static inline playerHook_t *AI_GetCreatureHook( userEntity_t *ent )
+{
+	return ( ent && ( ent->flags & ( FL_CLIENT | FL_BOT | FL_MONSTER ) ) ) ? ( playerHook_t * ) ent->userHook : NULL;
+}
+
+// the name of the animation being played, "" when there is none yet
+static inline const char *AI_SequenceName( const playerHook_t *hook )
+{
+	return ( hook && hook->cur_sequence ) ? hook->cur_sequence->animation_name : "";
+}
 int AI_IsAlive( userEntity_t *self );
 void AI_SetMovingCounter( playerHook_t *hook, int nValue );
 int AI_IsDucking( playerHook_t *hook );

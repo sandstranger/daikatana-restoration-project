@@ -1244,7 +1244,7 @@ void CSplineSequenceComponent::Insert(const int index, const CVector &p,
     points[index] = p;
 
     //get a new spline
-    splines[index - 1] = new CPointSpline();
+    splines[index > 0 ? index - 1 : 0] = new CPointSpline();
 
     //increase num_points
     num_points++;

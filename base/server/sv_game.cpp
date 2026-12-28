@@ -82,7 +82,7 @@ void Con_Dprintf(char *fmt, ...)
 		return;
 
 	va_start (argptr,fmt);
-	vsprintf (msg, fmt, argptr);
+	vsnprintf (msg, sizeof(msg), fmt, argptr);
 	va_end (argptr);
 	
 	Com_Printf ("%s", msg);
@@ -98,7 +98,7 @@ void Con_Printf(char *fmt, ...) {
     va_list     argptr;
     
     va_start (argptr,fmt);
-    vsprintf (msg, fmt, argptr);
+    vsnprintf (msg, sizeof(msg), fmt, argptr);
     va_end (argptr);
     Com_Printf("%s", msg);
 }
@@ -122,7 +122,7 @@ void PF_cprintf (edict_t *ent, int level, char *fmt, ...)
 			Com_Error (ERR_DROP, "cprintf to a non-client");
 	}
 	va_start (argptr,fmt);
-	vsprintf (msg, fmt, argptr);
+	vsnprintf (msg, sizeof(msg), fmt, argptr);
 	va_end (argptr);
 
 	if (ent)
@@ -146,7 +146,7 @@ void PF_centerprintf (edict_t *ent, char *fmt, ...)
 	if (n < 1 || n > maxclients->value)
 		return;	// Com_Error (ERR_DROP, "centerprintf to a non-client");
 	va_start (argptr,fmt);
-	vsprintf (msg, fmt, argptr);
+	vsnprintf (msg, sizeof(msg), fmt, argptr);
 	va_end (argptr);
 	MSG_WriteByte (&sv.multicast,svc_centerprint);
 	MSG_WriteString (&sv.multicast,msg);
@@ -171,7 +171,7 @@ void PF_centerprint (edict_t *ent, float msg_time, char *fmt, ...)
 	if (n < 1 || n > maxclients->value)
 		return;	// Com_Error (ERR_DROP, "centerprintf to a non-client");
 	va_start (argptr,fmt);
-	vsprintf (msg, fmt, argptr);
+	vsnprintf (msg, sizeof(msg), fmt, argptr);
 	va_end (argptr);
 	MSG_WriteByte (&sv.multicast,svc_centerprint);
 	MSG_WriteString (&sv.multicast,msg);
@@ -191,7 +191,7 @@ void PF_error (char *fmt, ...)
 	va_list		argptr;
 	
 	va_start (argptr,fmt);
-	vsprintf (msg, fmt, argptr);
+	vsnprintf (msg, sizeof(msg), fmt, argptr);
 	va_end (argptr);
 	Com_Error (ERR_DROP, "Game Error: %s", msg);
 }

@@ -731,7 +731,7 @@ int AI_ForceSequence( userEntity_t *self, const char *animName, int nFrameLoopFl
 		{
 			if(strlen(hook->cur_sequence->animation_name))
 			{				
-				if( (!_stricmp(hook->cur_sequence->animation_name,animName)) && (self->s.frameInfo.frameFlags & FRAME_LOOP) && (nFrameLoopFlag & FRAME_LOOP))
+				if( (!_stricmp(AI_SequenceName(hook),animName)) && (self->s.frameInfo.frameFlags & FRAME_LOOP) && (nFrameLoopFlag & FRAME_LOOP))
 				{
 					return TRUE;
 				}

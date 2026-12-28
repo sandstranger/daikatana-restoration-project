@@ -222,7 +222,10 @@ userEpair_t	*CM_EpairsForClass (byte *buffer, char *className)
 		if (!stricmp (CM_KeyValue (epairs, "classname"), className))
 			break;
 		else
+		{
 			CM_FreeEpairs (epairs);
+			epairs = NULL;	// (nothing found: no freed list goes back)
+		}
 
 		if (!buffer)
 			//	no more buffer
@@ -804,7 +807,8 @@ int	CMod_LoadAreaPortals (lump_t *l)
 //	hunk_ptr += (count*sizeof(qboolean));
 
 	bspModel.areaPortals = (dareaportal_t *)Hunk_Alloc (size);
-	bspModel.portalOpen = (int *)Hunk_Alloc (count * sizeof (qboolean));
+	// (the numbers of the portals go from 1 to count: e2m2b has one with the last number)
+	bspModel.portalOpen = (int *)Hunk_Alloc ((count + 1) * sizeof (qboolean));
 
 	out = bspModel.areaPortals;
 	bspModel.numAreaPortals = count;
@@ -813,6 +817,8 @@ int	CMod_LoadAreaPortals (lump_t *l)
 	{
 		out->portalnum = LittleLong (in->portalnum);
 		out->otherarea = LittleLong (in->otherarea);
+		if (out->portalnum < 0 || out->portalnum > count)
+			out->portalnum = 0;
 	}
 
 	return	size;
@@ -866,7 +872,7 @@ cmodel_t	*CM_LoadDemoMap (char *name, unsigned *checksum)
 
 //	Com_Printf ("Total memory size for map = %i bytes.\n", totalMapMemory);
 
-	memset (bspModel.portalOpen, 0, sizeof(bspModel.portalOpen));
+	memset (bspModel.portalOpen, 0, sizeof(qboolean) * MAX_MAP_AREAPORTALS);
 	FloodAreaConnections ();
 
 // SCG[1/16/00]: 	sprintf (bspModel.mapName, "maps\\%s.dm2", fName);
@@ -913,7 +919,7 @@ cmodel_t *CM_LoadMap (char *name, qboolean clientload, unsigned *checksum)
 			}
 			else
 			{
-				memset (bspModel.portalOpen, 0, sizeof (qboolean) * bspModel.numAreaPortals);
+				memset (bspModel.portalOpen, 0, sizeof (qboolean) * (bspModel.numAreaPortals + 1));
 				FloodAreaConnections ();				
 			}
 		}
@@ -1071,7 +1077,7 @@ cmodel_t *CM_LoadMap (char *name, qboolean clientload, unsigned *checksum)
 
 	CM_InitBoxHull ();
 
-	memset (bspModel.portalOpen, 0, sizeof(bspModel.portalOpen));
+	memset (bspModel.portalOpen, 0, sizeof(qboolean) * (bspModel.numAreaPortals + 1));
 	FloodAreaConnections ();
 
 	strcpy (bspModel.mapName, name);
@@ -2226,7 +2232,7 @@ void	FloodAreaConnections (void)
 
 void	CM_SetAreaPortalState (int portalnum, qboolean open)
 {
-	if (portalnum > bspModel.numAreaPortals)
+	if (portalnum < 0 || portalnum > bspModel.numAreaPortals)
 		Com_Error (ERR_DROP, "areaportal > numareaportals");
 	bspModel.portalOpen [portalnum] = open;
 	FloodAreaConnections ();

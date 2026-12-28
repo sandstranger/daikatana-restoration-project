@@ -395,12 +395,12 @@ void Client_Think (userEntity_t *ent, usercmd_t *ucmd)
 	pm.s = client->ps.pmove;
 	pm.max_speed = ent->max_speed;
 
-	pm.s.origin[0] = ent->s.origin.x*8;
-	pm.s.origin[1] = ent->s.origin.y*8;
-	pm.s.origin[2] = ent->s.origin.z*8;
-	pm.s.velocity[0] = ent->velocity.x*8;
-	pm.s.velocity[1] = ent->velocity.y*8;
-	pm.s.velocity[2] = ent->velocity.z*8;
+	pm.s.origin[0] = (short)(int)(ent->s.origin.x*8);
+	pm.s.origin[1] = (short)(int)(ent->s.origin.y*8);
+	pm.s.origin[2] = (short)(int)(ent->s.origin.z*8);
+	pm.s.velocity[0] = (short)(int)(ent->velocity.x*8);
+	pm.s.velocity[1] = (short)(int)(ent->velocity.y*8);
+	pm.s.velocity[2] = (short)(int)(ent->velocity.z*8);
 
 	if (memcmp(&client->old_pmove, &pm.s, sizeof(pm.s)))
 		pm.snapinitial = true;
@@ -1762,7 +1762,7 @@ void P_ScoreboardMulti( userEntity_t *dest_ent )
 			}
 		}
 
-		short max,k,maxTeam;
+		short max,k,maxTeam = 1;
 		for (int j = 1; j < 9; j++)
 		{
 			// find the highest team score

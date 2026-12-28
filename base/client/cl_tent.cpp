@@ -3395,7 +3395,7 @@ void ProcessCEnt(short entindex, const centity_t* ent, trackParamData_t *trackDa
 	}
 
 	entity_t ent2;
-	memset(&ent,0,sizeof(ent));
+	memset(&ent2,0,sizeof(ent2));
 	ent2.model = cl.model_draw[tracker->modelindex];
 	temp.VectorToAngles(ent2.angles);
 	
@@ -5270,6 +5270,8 @@ void TempEvent_SurfaceMark(void)
     fScale			= MSG_ReadFloat(&net_message);
     fRoll			= MSG_ReadFloat(&net_message);
     cType			= MSG_ReadByte(&net_message);
+	if( cType >= SM_COUNT )
+		return;
 
 	// SCG[1/21/00]: make sure we initialize!
 	frame = 0;
@@ -5709,7 +5711,7 @@ void CL_ParseTEnt (void)
 #endif
     // Logic[3/26/99]: Removing this switch statement
     // Logic[3/29/99]: DIE DIE DIE DIE DIE!!!!!!!! 800+ lines of Code Constipation *annihilated*
-    if(cl_TempEventFunctionList[type].pvfDispatchFunction != NULL)
+    if(type >= 0 && type < TEMP_EVENT_COUNT && cl_TempEventFunctionList[type].pvfDispatchFunction != NULL)
     {
         // Profiling
         #ifdef PROFILE_TEMP_EVENTS

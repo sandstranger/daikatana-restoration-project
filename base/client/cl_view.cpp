@@ -339,7 +339,7 @@ void V_AddLightStyle (int style, float r, float g, float b)
 {
 	lightstyle_t	*ls;
 
-	if (style < 0 || style > MAX_LIGHTSTYLES)
+	if (style < 0 || style >= MAX_LIGHTSTYLES)
 		Com_Error (ERR_DROP, "Bad light style %i", style);
 	ls = &r_lightstyles[style];
 
@@ -1035,7 +1035,8 @@ void V_PlayerID()
 			{
 				display_ent_number = ent->number-1;
 				display_name_frame_count=0;
-				strncpy(display_name, cl.clientinfo[ent->number-1].name,sizeof(display_name));
+				strncpy(display_name, cl.clientinfo[ent->number-1].name,sizeof(display_name) - 1);
+				display_name[sizeof(display_name) - 1] = 0;
 				display_name_x = (cl.refdef.width*0.5)-(strlen(cl.clientinfo[ent->number-1].name)*4);
 				display_name_y = (cl.refdef.height * 0.25);
 				

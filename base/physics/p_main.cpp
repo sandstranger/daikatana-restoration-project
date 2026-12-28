@@ -616,7 +616,7 @@ void Sys_Error (char *error, ...)
 	char		text[1024];
 
 	va_start (argptr, error);
-	vsprintf (text, error, argptr);
+	vsnprintf (text, sizeof(text), error, argptr);
 	va_end (argptr);
 
 	gi.Error ("%s", text);
@@ -628,7 +628,7 @@ void Com_Printf (char *msg, ...)
 	char		text[1024];
 
 	va_start (argptr, msg);
-	vsprintf (text, msg, argptr);
+	vsnprintf (text, sizeof(text), msg, argptr);
 	va_end (argptr);
 
 	gi.Con_Dprintf("%s", text);

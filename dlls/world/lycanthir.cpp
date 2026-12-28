@@ -359,7 +359,7 @@ void lycanthir_chase_attack( userEntity_t *self )
 	{
 		AI_ZeroVelocity( self );
 	}
-	else
+	else if ( self->enemy )
 	{
 		AI_MoveTowardPoint( self, self->enemy->s.origin, FALSE );
 	}

@@ -501,6 +501,8 @@ static void RenderPrepAliasBuildColors(render_prep_job_t& job)
 			normalIndex = oldframe2->verts[i].lightnormalindex;
 		else
 			normalIndex = oldframe->verts[i].lightnormalindex;
+		if (normalIndex >= NUMVERTEXNORMALS)	// (some models have 255 here)
+			normalIndex = 0;
 
 		baseColor.x = min((job.lighting.shadelight.x + normalDots[normalIndex]) * overbright, 1.0f);
 		baseColor.y = min((job.lighting.shadelight.y + normalDots[normalIndex]) * overbright, 1.0f);
@@ -1080,7 +1082,12 @@ void R_RenderPrepWorkerBeginFrame(void)
 {
 	int i;
 	R_RenderPrepWorkerWaitAll();
+	// (the thread may still walk the list for a next job after its last one)
+	if (render_prep_worker_mutex)
+		SDL_LockMutex(render_prep_worker_mutex);
 	render_prep_worker_jobs.clear();
+	if (render_prep_worker_mutex)
+		SDL_UnlockMutex(render_prep_worker_mutex);
 
 	if (!render_prep_worker_thread || !r_drawentities || !r_drawentities->value)
 		return;
@@ -1396,6 +1403,8 @@ void GL_LightVerts()
 				normalIndex = oldframe2->verts[i].lightnormalindex;
 			else
 				normalIndex = oldframe->verts[i].lightnormalindex;
+			if (normalIndex >= NUMVERTEXNORMALS)	// (some models have 255 here)
+				normalIndex = 0;
 
 			baseColor.x = min((shadelight.x + avertexnormaldots[normalIndex]) * overbright, 1.0f);
 			baseColor.y = min((shadelight.y + avertexnormaldots[normalIndex]) * overbright, 1.0f);
@@ -3593,7 +3602,7 @@ void R_DrawAliasModel(entity_t* ent)
 void R_DrawAliasIcon(entity_t* ent)
 {
 	float		an;
-	unsigned int	nStateFlags;
+	unsigned int	nStateFlags = 0;
 	int			version;
 
 	if (r_newrefdef.rdflags & RDF_NOWORLDMODEL)

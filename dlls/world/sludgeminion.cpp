@@ -193,7 +193,7 @@ void sludge_set_attack_seq( userEntity_t *self )
 				pSequence = FRAMES_GetSequence( self, "ataka" );
 
 			if( hook && hook->cur_sequence )
-				if( !strstr( hook->cur_sequence->animation_name, "atak" ) )
+				if( !strstr( AI_SequenceName(hook), "atak" ) )
 					AI_ForceSequence( self, "atakstart" );
 
 			if ( AI_StartSequence(self, pSequence) == FALSE )
@@ -223,7 +223,7 @@ void sludge_ranged_attack(userEntity_t *self)
 
 	AI_FaceTowardPoint( self, self->enemy->s.origin );
 	AI_OrientToFloor(self);
-	if ( strstr( hook->cur_sequence->animation_name, "atak" ) )
+	if ( strstr( AI_SequenceName(hook), "atak" ) )
 	{
 		AI_PlayAttackSounds( self );
 

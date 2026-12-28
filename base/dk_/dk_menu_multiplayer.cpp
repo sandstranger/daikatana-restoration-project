@@ -721,7 +721,7 @@ char *ExtractString(char *dst, char *src, char separator, int dstSize, int separ
 	
 	dst[idx] = '\0';
 
-	if (src)
+	if (*src)	// (at the end of the string there is nothing to skip)
 		src++;
 	return src;
 }
@@ -3613,7 +3613,7 @@ void CMenuSubMultiplayer::StartServer()
 	
 	Commit();
 
-	int maxclients;
+	int maxclients = 1;
 	switch (mode)
 	{
 	case MPM_DEATHMATCH:

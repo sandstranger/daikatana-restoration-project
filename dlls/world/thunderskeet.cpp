@@ -118,7 +118,7 @@ void THUNDERSKEET_Chase( userEntity_t *self )
 
 
 	
-	if(AI_IsEndAnimation(self) || ((hook && hook->cur_sequence && hook->cur_sequence->animation_name) && !(strstr(hook->cur_sequence->animation_name,"fly"))))
+	if(AI_IsEndAnimation(self) || ((hook && hook->cur_sequence && hook->cur_sequence->animation_name) && !(strstr(AI_SequenceName(hook),"fly"))))
 	{
 		AI_ForceSequence(self,"flya",FRAME_LOOP);
 	}

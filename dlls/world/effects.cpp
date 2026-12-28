@@ -352,6 +352,9 @@ void check_scorch_mark (userEntity_t *self)
 		gstate->WriteShort (scorch_trace.ent->s.modelindex);	//	write model index so that we can stick to
 																//	bmodels correctly
 		gstate->WriteShort (scorch_trace.ent->s.number);		//	entity number for bmodels
+		gstate->WriteFloat (1);									//	scale, roll and kind: without them the client read
+		gstate->WriteFloat (0);									//	the next messages wrong and left the game
+		gstate->WriteByte (2);									//	SM_SCORCH
 
 		gstate->MultiCast(zero_vector,MULTICAST_PVS);
 	}

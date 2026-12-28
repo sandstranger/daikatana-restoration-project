@@ -1125,7 +1125,7 @@ void	door_fire (userEntity_t *self, userEntity_t *other, userEntity_t *activator
 	// trigger all paired doors
 	// basically traverse the linked_door field until it comes
 	// up NULL
-	head = self->owner;
+	head = self->owner ? self->owner : self;
 
 	do
 	{
@@ -1195,7 +1195,7 @@ void door_reverse (userEntity_t *self, userEntity_t *other, userEntity_t *activa
 	// trigger all paired doors
 	// basically traverse the linked_door field until it comes
 	// up NULL
-	head = self->owner;
+	head = self->owner ? self->owner : self;
 
 	do
 	{
@@ -1275,8 +1275,8 @@ void	door_use (userEntity_t *self, userEntity_t *other, userEntity_t *activator)
 	{
 		userEntity_t *parent = self->teammaster;
 		if (parent &&
-			parent->velocity.x  || parent->velocity.y  || parent->velocity.z ||
-			parent->avelocity.x || parent->avelocity.y || parent->avelocity.z)
+			(parent->velocity.x  || parent->velocity.y  || parent->velocity.z ||
+			parent->avelocity.x || parent->avelocity.y || parent->avelocity.z))
 		{
 			return;
 		}
@@ -3239,7 +3239,7 @@ void	train_next (userEntity_t *self)
 	// so that it must be killed to activate
 	if (cur_path->health)
 	{
-		self->health = targ->health;
+		self->health = targ ? targ->health : cur_path->health;
 		self->die = train_die;
 		self->think = NULL;
 		self->takedamage = DAMAGE_YES;
@@ -3904,8 +3904,8 @@ void	button_use (userEntity_t *self, userEntity_t *other, userEntity_t *activato
 	{
 		userEntity_t *parent = self->teammaster;
 		if (parent &&
-			parent->velocity.x  || parent->velocity.y  || parent->velocity.z ||
-			parent->avelocity.x || parent->avelocity.y || parent->avelocity.z)
+			(parent->velocity.x  || parent->velocity.y  || parent->velocity.z ||
+			parent->avelocity.x || parent->avelocity.y || parent->avelocity.z))
 		{
 			return;
 		}

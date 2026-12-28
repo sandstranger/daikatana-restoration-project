@@ -977,7 +977,10 @@ void CAMBOT_PathFollow( userEntity_t *self )
 	AIDATA_PTR pAIData = TASK_GetData(pCurrentTask);
 	userEntity_t *pPathCorner = pAIData->pEntity;
 	if(!pPathCorner)
+	{
 		AI_RemoveCurrentTask(self,FALSE);
+		return;
+	}
 
 	float fDistance = VectorXYDistance( self->s.origin, pPathCorner->s.origin );
 	float fZDistance = VectorZDistance( self->s.origin, pPathCorner->s.origin );

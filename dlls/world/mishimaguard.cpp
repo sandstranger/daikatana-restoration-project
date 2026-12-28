@@ -322,7 +322,7 @@ void mishimaguard_do_attack(userEntity_t *self)
 	}
 
     // sequence was wiped out?  restart attack sequence
- 	if ( !hook->cur_sequence || !strstr( hook->cur_sequence->animation_name, "atak" ) )
+ 	if ( !hook->cur_sequence || !strstr( AI_SequenceName(hook), "atak" ) )
 	{
         mishimaguard_set_attack_seq( self );
         return;

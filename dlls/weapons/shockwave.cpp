@@ -453,7 +453,7 @@ void shockringThink(userEntity_t *self)
 		return;
 
     userEntity_t *head;
-    shockRing_t *ring;
+    shockRing_t *ring = NULL;
     CVector temp;
     float perc,mindist=99999,maxdist=-1,dist;
     short loop;
@@ -531,7 +531,7 @@ void shockringThink(userEntity_t *self)
         shockwaveExplode(self,hook->ringnum+1);
 
     // kill explosion controller?
-    if ( ring->max >= SHOCKRING_MAX_DIST )
+    if ( !ring || ring->max >= SHOCKRING_MAX_DIST )
     {
         untrackLight(self);
         self->remove (self);
@@ -548,7 +548,7 @@ void shockwaveExplode(userEntity_t *self,short explosionNum)
 {
     userEntity_t *ent;
     shockwaveHook_t *hook;
-    shockRing_t *ring;
+    shockRing_t *ring = NULL;
     CVector vtemp, vecColor(0.25f, 0.25f, 1.0f);
 
     vtemp=CVector(-1,-1,-1);

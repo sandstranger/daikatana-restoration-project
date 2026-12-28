@@ -286,7 +286,7 @@ void SFX2_Use(userEntity_t *self, userEntity_t *other, userEntity_t *activator)
 // ----------------------------------------------------------------------------
 void SFX2_ParseEpairs(userEntity_t *self)
 {
-	int nSpawnValue;
+	int nSpawnValue = 0;
 	float dummy_float;
 
 	self->flags     &= ~FL_MONSTER;

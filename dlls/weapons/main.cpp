@@ -771,6 +771,8 @@ void    dll_ServerLoad (serverState_t *state)
     weaponInfo_t **winfo;
 
     gstate = state;
+	// (nobody had set it: killing Kage with the Daikatana in the hands called a null pointer)
+	gstate->WeaponSwitch = ManualNextWeapon;
 
     gstate->Con_Dprintf ("* Loaded WEAPONS.DLL, %i\n", sizeof (playerHook_t));
 

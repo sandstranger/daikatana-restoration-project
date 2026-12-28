@@ -112,7 +112,7 @@ void Ghost_Spiral_Upward(userEntity_t *self)
 	AIDATA_PTR pAIData;
 	CVector Dir,Angles;
 	CVector destPoint;
-	float fDistance,zDistance,xRange;
+	float fDistance = 0,zDistance = 0,xRange = 0;
 	
 	pAIData = AI_GetAIDATA(self);
 

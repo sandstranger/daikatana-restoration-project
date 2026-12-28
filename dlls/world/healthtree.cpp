@@ -238,7 +238,7 @@ void misc_healthtree(userEntity_t *self)
 
 	if (deathmatch->value && dm_item_respawn->value)
 	{
-	    hook->recharge_rate = 30 / hook->max_fruit;
+	    hook->recharge_rate = 30 / (hook->max_fruit > 0 ? hook->max_fruit : 1);
 	}
                          
 	entAnimate(self,0,abs(hook->max_fruit - HT_MAXFRUIT),FRAME_ONCE,0.05);
@@ -283,6 +283,7 @@ void misc_drugbox_fade(userEntity_t *self)
 	if(self->s.alpha <= 0.05f)
 	{
 		gstate->RemoveEntity(self);
+		return;
 	}
 	self->nextthink = gstate->time + 0.2f;
 }

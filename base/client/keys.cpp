@@ -410,7 +410,7 @@ int *Key_KeybindingToKeynum (char *str)
 		{
 			if (keybindings[i])
 	        {
-		        if (!stricmp(str, keybindings[i]))
+		        if (numfound < 2 && !stricmp(str, keybindings[i]))	// (the menu shows two, more may be bound)
 			        kn[numfound++] = i;
 	        }
 		}

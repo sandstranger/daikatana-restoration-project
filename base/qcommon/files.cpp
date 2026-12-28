@@ -884,7 +884,7 @@ a null buffer will just return the file length without loading
 */
 int FS_LoadFile (const char *path, void **buffer)
 {
-	FILE	*h;
+	FILE	*h = NULL;
 	byte	*buf;
 	int		len;
 	buf = NULL;	// quiet compiler warning

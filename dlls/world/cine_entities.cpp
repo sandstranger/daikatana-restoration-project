@@ -64,7 +64,9 @@ void cinematic_character_init( userEntity_t *self, char *pModelName, char *pMons
 	self->className		= pMonsterName;
 	
 	char szModelName[MODEL_FILENAME_LENGTH];
-	strncpy( szModelName, pModelName, MODEL_FILENAME_LENGTH );
+	// (room for the map's name and .dkm below)
+	strncpy(szModelName, pModelName, MODEL_FILENAME_LENGTH - 9);
+	szModelName[MODEL_FILENAME_LENGTH - 9] = 0;
 
 	strncat( szModelName, gstate->mapName, 4 );
 	strncat( szModelName, ".dkm", 4 );

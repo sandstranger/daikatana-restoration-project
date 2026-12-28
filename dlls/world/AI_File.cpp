@@ -504,7 +504,7 @@ static void AIATTRIBUTE_ParseData( CAIAttributes *pAIAttributes, char *szData, i
 	{
         case ATTRIBUTE_MODELNAME:
         {
-			int nRetValue = sscanf( szData, "%s", szString );
+			int nRetValue = sscanf( szData, "%63s", szString );
 			if ( nRetValue <= 0 )
 			{
 				return;
@@ -515,7 +515,7 @@ static void AIATTRIBUTE_ParseData( CAIAttributes *pAIAttributes, char *szData, i
         }
         case ATTRIBUTE_CSVFILE:
         {
-			int nRetValue = sscanf( szData, "%s", szString );
+			int nRetValue = sscanf( szData, "%63s", szString );
 			if ( nRetValue <= 0 )
 			{
 				return;

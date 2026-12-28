@@ -732,8 +732,8 @@ userEntity_t *COOP_GetSpawnPoint(userEntity_t *self)
 				if (!(ent = *(entarr + i)))
 					continue;
 
-				if ( (!strlen(spawnName) && (!ent->targetname || !strlen(ent->targetname))) || 
-					 (ent->targetname && !stricmp(spawnName,ent->targetname)))
+				if ( ((!spawnName || !strlen(spawnName)) && (!ent->targetname || !strlen(ent->targetname))) || 
+					 (spawnName && ent->targetname && !stricmp(spawnName,ent->targetname)))
 				{
 					spawnPoints[c++] = ent;
 					success = true;

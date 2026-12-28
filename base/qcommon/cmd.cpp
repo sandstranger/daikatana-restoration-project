@@ -412,6 +412,7 @@ void Cmd_Exec_f (void)
 	{
 		FS_FreeFile (f);
 		f = NULL;
+		return;
 	}
 
 	memcpy (f2, f, len);

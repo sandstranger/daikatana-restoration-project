@@ -454,7 +454,7 @@ void poisonTouch(userEntity_t *self, userEntity_t *other,cplane_t *plane, csurfa
 		WEAPON_HIT(hook->owner,1);
         e2_com_Damage(other,self,hook->owner,other->s.origin,zero_vector,winfo->damage,DAMAGE_INERTIAL);
 
-        if	(ohook && (gstate->time > ohook->poison_time) && (other->deadflag == DEAD_NO))
+        if	(ohook && (other->flags & (FL_CLIENT|FL_BOT|FL_MONSTER)) && (gstate->time > ohook->poison_time) && (other->deadflag == DEAD_NO))
         {
 			// no damage?  no poison!
 			if (gstate->damage_inflicted > 0)

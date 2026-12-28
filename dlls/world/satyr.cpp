@@ -133,7 +133,7 @@ void satyr_begin_attack( userEntity_t *self )
 	else
 	{
 		// chase attack
-		if( strcmp( hook->cur_sequence->animation_name, "atakc" ) )
+		if( strcmp( AI_SequenceName(hook), "atakc" ) )
 			AI_StartSequence( self, "atakc", FRAME_LOOP );
 		hook->nAttackMode = ATTACKMODE_CHASE;
 	}
@@ -158,13 +158,13 @@ void satyr_set_attack_seq( userEntity_t *self )
 
 	if( rand() % 2 )
 	{
-		if( !strcmp( hook->cur_sequence->animation_name, "atakb" ) )
+		if( !strcmp( AI_SequenceName(hook), "atakb" ) )
 			AI_ForceSequence( self, "transa" );
 		AI_StartSequence(self, "ataka" );
 	}
 	else
 	{
-		if( !strcmp( hook->cur_sequence->animation_name, "ataka" ) )
+		if( !strcmp( AI_SequenceName(hook), "ataka" ) )
 			AI_ForceSequence( self, "transb" );
 		AI_StartSequence(self, "atakb" );
 	}

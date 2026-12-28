@@ -325,10 +325,10 @@ void hammerThink(userEntity_t *self)
         }
         else        // just radius damage
         {
-			if (self->owner && self->owner->client && self->client->v_angle)
+			if (self->owner && self->owner->client)
 				vecCrackEarth = self->owner->client->v_angle;
 			else
-				vecCrackEarth = self->owner->s.angles;
+				vecCrackEarth = self->owner ? self->owner->s.angles : self->s.angles;
 			AngleToVectors(vecCrackEarth,forward);
             vecCrackEarth = self->s.origin;
             vecCrackEarth += 100 * forward;

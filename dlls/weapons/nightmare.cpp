@@ -186,7 +186,7 @@ void nightmareShootFunc(userEntity_t *self)
 
     nmController->userHook = gstate->X_Malloc(sizeof(nmControllerHook_t),MEM_TAG_HOOK);
     hook = (nmControllerHook_t *) nmController->userHook;
-	memset(hook,0,sizeof(hook));
+	memset(hook,0,sizeof(*hook));
 
 	gstate->LinkEntity(nmController);
 	
@@ -580,8 +580,8 @@ void timeToDie(userEntity_t *nmController)
 void initReaperAttack(userEntity_t *reaper)
 {
 	userEntity_t *nmController = reaper->owner;
-	userEntity_t *player = nmController->owner;
-	nmControllerHook_t *nmHook = (nmControllerHook_t *)nmController->userHook;
+	userEntity_t *player = nmController ? nmController->owner : NULL;
+	nmControllerHook_t *nmHook = nmController ? (nmControllerHook_t *)nmController->userHook : NULL;
     CVector pos,angle;
 
 	if (!nmController || !player || !nmHook)
@@ -1134,9 +1134,10 @@ void nightmareScaredStiff(userEntity_t *self)
 
 //    strncpy(modelname, Info_ValueForKey(self->client->pers.userinfo, "modelname"), 64);
 	if (deathmatch->value || coop->value)
-		strncpy(modelname, self->client->pers.body_info.modelname, 64);
+		strncpy(modelname, self->client->pers.body_info.modelname, 64 - 1);
 	else
-		strncpy(modelname, Info_ValueForKey(self->client->pers.userinfo, "modelname"), 64);
+		strncpy(modelname, Info_ValueForKey(self->client->pers.userinfo, "modelname"), 64 - 1);
+	modelname[64 - 1] = 0;
 
     if(strstr(modelname, "mikiko"))
 	{

@@ -89,7 +89,7 @@ public:
     }
 
 
-    inline CVector& GetNormal(const int i) { return mN[i]; }
+    inline CVector& GetNormal(const int i) { return mN[(unsigned)i < NUMVERTEXNORMALS ? i : 0]; }	// (some models have 255)
     float* GetFloatArray()  { return (float *)mN; } // ugh, for friggin common.cpp
 
 };

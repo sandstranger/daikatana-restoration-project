@@ -121,7 +121,7 @@ static int PATHTABLE_ParsePathFile( const char *fileName )
 		if ( szLine[0] != '\n' && szLine[0] != '\r' )
 		{
 		    char szString[32];
-            int nRetValue = sscanf( szLine, "%s", szString );
+            int nRetValue = sscanf( szLine, "%31s", szString );
             if ( nRetValue > 0 )
             {
                 PATHTABLE_AddMap( szString );
@@ -264,7 +264,7 @@ void Com_Printf (char *fmt, ...)
 	char		msg[MAXPRINTMSG];
 
 	va_start (argptr,fmt);
-	vsprintf (msg,fmt,argptr);
+	vsnprintf (msg, sizeof(msg), fmt, argptr);
 	va_end (argptr);
 
 	if (rd_target)
@@ -316,7 +316,7 @@ void Com_DPrintf (char *fmt, ...)
 		return;			// don't confuse non-developers with techie stuff...
 
 	va_start (argptr,fmt);
-	vsprintf (msg,fmt,argptr);
+	vsnprintf (msg, sizeof(msg), fmt, argptr);
 	va_end (argptr);
 	
 	Com_Printf ("%s", msg);
@@ -343,7 +343,7 @@ void Com_Error (int code, char *fmt, ...)
 	recursive = true;
 
 	va_start (argptr,fmt);
-	vsprintf (msg,fmt,argptr);
+	vsnprintf (msg, sizeof(msg), fmt, argptr);
 	va_end (argptr);
 	
 #if !DEDICATED_ONLY

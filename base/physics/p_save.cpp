@@ -609,14 +609,21 @@ void WriteEpair( FILE *f, edict_t *ent )
 		return;
 	}
 
+	// (a summoned monster has keys without a value, "spawnname" for one: they are left out)
+	int	nPairs = 0;
 	for( i = 0; ent->epair[i].key != NULL; i++ )
 	{
+		if( ent->epair[i].value != NULL )
+			nPairs++;
 	}
 
-	fwrite( &i, sizeof( int ), 1, f );
+	fwrite( &nPairs, sizeof( int ), 1, f );
 
 	for( i = 0; ent->epair[i].key != NULL; i++ )
 	{
+		if( ent->epair[i].value == NULL )
+			continue;
+
 		nKeyLen = strlen( ent->epair[i].key ) + 1;
 		fwrite( &nKeyLen, sizeof( int ), 1, f );
 		fwrite( ent->epair[i].key, nKeyLen, 1, f );

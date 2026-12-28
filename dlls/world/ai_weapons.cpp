@@ -428,12 +428,6 @@ void spawnPolyExplosion(CVector &org, CVector &vec, float scale, float lsize, CV
 {
     CVector angles(0,0,0);
 
-    if(&vec == NULL)
-	{
-		spawnPolyExplosion( org, scale, lsize, color, flags);
-		return;
-	}
-
 	// handle flags
     if ( (flags & PEF_ANGLES) )
     {
@@ -487,6 +481,7 @@ void ZapFlareThink(userEntity_t *self)
 	if(hook->killtime < gstate->time)
 	{
 		gstate->RemoveEntity(self);
+		return;
 	}
 	self->s.alpha = self->s.alpha * 0.75;
 	self->s.render_scale = self->s.render_scale * 0.85;
@@ -560,6 +555,7 @@ void ZapFlareRotateThink(userEntity_t *self)
 	if(hook->time_to_live < gstate->time)
 	{
 		gstate->RemoveEntity(self);
+		return;
 	}
 	self->s.alpha = self->s.alpha * hook->delta_alpha;
 	self->s.render_scale = self->s.render_scale * 0.85;
@@ -1543,7 +1539,7 @@ void chaingun_fire( userInventory_s *ptr, userEntity_t *self )
 		
 		playerHook_t *hook = AI_GetPlayerHook( self );
 		//Two handed
-		if( hook->cur_sequence && strstr( hook->cur_sequence->animation_name, "ataka" ) )
+		if( hook->cur_sequence && strstr( AI_SequenceName(hook), "ataka" ) )
 		{
 		
 			tinfo.modelindex	= gstate->ModelIndex("models/global/we_mflash.dkm");
@@ -1621,7 +1617,7 @@ void flash_think( userEntity_t *self )
 
 	if( hook->cur_sequence )
 	{
-		if( strstr( hook->cur_sequence->animation_name, "ataka" ) )
+		if( strstr( AI_SequenceName(hook), "ataka" ) )
 		{
 			// set invisible before frame X, remove after.
 			if( self->owner->s.frame < 79 )
@@ -1630,10 +1626,11 @@ void flash_think( userEntity_t *self )
 			{
 				RELIABLE_UNTRACK(self);
 				gstate->RemoveEntity(self);
+				return;
 			}
 
 		}
-		if( strstr( hook->cur_sequence->animation_name, "atakb" ) )
+		if( strstr( AI_SequenceName(hook), "atakb" ) )
 		{
 			// set invisible before frame X, remove after.
 			if( self->owner->s.frame < 119 )
@@ -2230,7 +2227,10 @@ void rocket_explode( userEntity_t *self,  cplane_t *plane, userEntity_t *other )
 
 	//Make the explosion
     CVector color(.85,.35,.15);
-    spawnPolyExplosion(self->s.origin, plane->normal, 1, 250, color, PEF_NORMAL|PEF_SOUND);
+    if (plane)
+    	spawnPolyExplosion(self->s.origin, plane->normal, 1, 250, color, PEF_NORMAL|PEF_SOUND);
+    else	// (somebody walked into it)
+    	spawnPolyExplosion(self->s.origin, 1, 250, color, PEF_SOUND);
 	spawn_sprite_explosion( self, self->s.origin, true );
 
 	com->RadiusDamage( self, self->owner, self->owner, self->health, DAMAGE_EXPLOSION, 128.0 );
@@ -2270,6 +2270,7 @@ void rocket_think( userEntity_t *self )
 	{
 		RELIABLE_UNTRACK(self);
 		gstate->RemoveEntity(self);
+		return;
 	}
 	else
 	{
@@ -4185,6 +4186,7 @@ void throwing_axe_think( userEntity_t *self )
 		if ( elapsedTime >= 5.0 )
 		{
 			gstate->RemoveEntity(self);
+			return;
 		}
 		else
 		{
@@ -4317,6 +4319,7 @@ void throwing_knife_think( userEntity_t *self )
 		if ( elapsedTime >= 5.0 )
 		{
 			gstate->RemoveEntity(self);
+			return;
 		}
 		else
 		{
@@ -4517,7 +4520,7 @@ void psyclaw_warp(userEntity_t *self)
 		C2.Set(0,0.85,0);
 		Color = Color.Interpolate(C1,C2,hook->delta_color * 0.03f);
 		com->FlashClient(client, (0.35f*fade_out),Color.x ,Color.y ,Color.z , 10.0f );
-		if(hook->delta_angles > 12)
+		if(hook->delta_angles > 11)
 			hook->delta_angles = 0;
 		if(hook->delta_color >= 25)
 			hook->color_dir = -5;
@@ -4578,6 +4581,7 @@ void psyclaw_touch( userEntity_t *self, userEntity_t *other, cplane_t *plane, cs
 		}
 		RELIABLE_UNTRACK(self);
 		gstate->RemoveEntity(self);
+		return;
 	}
 
 	if(self->owner)
@@ -5146,6 +5150,7 @@ void fireball_think( userEntity_t *self )
 	if ( self->delay <= gstate->time )
 	{
 		gstate->RemoveEntity(self);
+		return;
 	}
 	else
 	{
@@ -5466,11 +5471,11 @@ void sineMove(userEntity_t *self)
 // ----------------------------------------------------------------------------
 void removeLightning(userEntity_t *self)
 {
-    wyndraxHook_t *whook=(wyndraxHook_t *)self->curWeapon;
+    wyndraxHook_t *whook=(wyndraxHook_t *)self->curWeapon;	// (NULL: made by Wyndrax himself, see spawnZap)
     lightningHook_t *hook=(lightningHook_t *)self->userHook;
 
     // find ent in lightning list
-    for ( int i=0; i<WYNDRAX_MAX_LIGHTNING; i++ )
+    for ( int i=0; whook && i<WYNDRAX_MAX_LIGHTNING; i++ )
         if ( whook->lightningList[i]==self )
         {
             whook->lightningList[i]=NULL;
@@ -5479,7 +5484,7 @@ void removeLightning(userEntity_t *self)
         }
 
         // dummy ent?
-    if ( hook->dst>=whook->dummyList && hook->dst<=&whook->dummyList[WYNDRAX_MAX_DUMMY] )
+    if ( whook && hook->dst>=whook->dummyList && hook->dst<&whook->dummyList[WYNDRAX_MAX_DUMMY] )
         hook->dst->inuse=false;
 
     RELIABLE_UNTRACK(self);
@@ -5499,15 +5504,21 @@ void removeLightning(userEntity_t *self)
 void lightningThink(userEntity_t *self)
 {
     lightningHook_t *hook=(lightningHook_t *)self->userHook;
-	wyndraxHook_t *whook = (wyndraxHook_t *)hook->owner->userHook;
+	wyndraxHook_t *whook = (hook && hook->owner) ? (wyndraxHook_t *)hook->owner->userHook : NULL;
 
-	_ASSERTE( hook );
+	if (!hook || !hook->src || !hook->dst)
+	{
+		RELIABLE_UNTRACK(self);
+		gstate->RemoveEntity(self);
+		return;
+	}
+
     CVector dir;
 	char buffer[30];
 	int Letter_Offset;
 
 	// damage dst if dst's owner doesn't have a like owner
-    bool isDummy = (hook->dst>=whook->dummyList && hook->dst<=&whook->dummyList[WYNDRAX_MAX_DUMMY] );
+    bool isDummy = (whook && hook->dst>=whook->dummyList && hook->dst<=&whook->dummyList[WYNDRAX_MAX_DUMMY] );
     if (hook && whook &&  (hook->dst != self->owner) && !isDummy)
     {
         dir = hook->src->s.origin - self->s.origin;
@@ -6077,7 +6088,8 @@ void ZapThink(userEntity_t *self)
 // ----------------------------------------------------------------------------
 userEntity_t *spawnZap(userEntity_t *owner,CVector src, userEntity_t *dst, CVector dest_origin, float killtime)
 {
-    wyndraxHook_t *whook=(wyndraxHook_t *)owner->userHook;
+    // (Wyndrax himself makes them too, charging: his hook is a playerHook_t, only a zap's or a wisp's has the list)
+    wyndraxHook_t *whook=(owner->flags & FL_MONSTER) ? NULL : (wyndraxHook_t *)owner->userHook;
     lightningHook_t *hook;
     userEntity_t *bolt;
     trackInfo_t tinfo;
@@ -6087,7 +6099,7 @@ userEntity_t *spawnZap(userEntity_t *owner,CVector src, userEntity_t *dst, CVect
 	AI_Dprintf("Lightning alive\n");
     // find an open slot in wyndrax hook
     // (it's filled in at bottom of func)
-    int i=0; for (; i<WYNDRAX_MAX_LIGHTNING; i++ )
+    int i=0; for (; whook && i<WYNDRAX_MAX_LIGHTNING; i++ )
         if ( !whook->lightningList[i] )
             break;
 	
@@ -6112,7 +6124,7 @@ userEntity_t *spawnZap(userEntity_t *owner,CVector src, userEntity_t *dst, CVect
     bolt->think=ZapThink;
     bolt->nextthink=gstate->time+.1;
     bolt->remove=removeLightning;
-    bolt->curWeapon=(userInventory_t *)owner->userHook;
+    bolt->curWeapon=(userInventory_t *)whook;
 
 	bolt->userHook = gstate->X_Malloc(sizeof(lightningHook_t),MEM_TAG_HOOK);
 
@@ -6157,8 +6169,11 @@ userEntity_t *spawnZap(userEntity_t *owner,CVector src, userEntity_t *dst, CVect
 
     
 	// wisp keeps track of all lightning bolts it's spawned
-    whook->lightningList[i]=bolt;
-    whook->lightningCount++;
+    if (whook)
+    {
+        whook->lightningList[i]=bolt;
+        whook->lightningCount++;
+    }
 
     return(bolt);
 }
@@ -6367,7 +6382,10 @@ void meteor_explode( userEntity_t *self, cplane_t *plane, userEntity_t *other )
 	
 	//Make the explosion
     CVector color(.85,.35,.15);
-    spawnPolyExplosion(self->s.origin, plane->normal, 1, 250, color, PEF_NORMAL|PEF_SOUND);
+    if (plane)
+    	spawnPolyExplosion(self->s.origin, plane->normal, 1, 250, color, PEF_NORMAL|PEF_SOUND);
+    else	// (somebody walked into it)
+    	spawnPolyExplosion(self->s.origin, 1, 250, color, PEF_SOUND);
 	spawn_sprite_explosion( self, self->s.origin, true );
 
 	//Make the scorch mark
@@ -6567,7 +6585,10 @@ void stave_destroy( userEntity_t * self, cplane_t *plane, userEntity_t *other)
 
 	//Make the explosion
     CVector color(0.85,0.35,0.15);
-	spawnPolyExplosion(self->s.origin, plane->normal,2, 450, color, PEF_NORMAL|PEF_SOUND);
+	if (plane)
+		spawnPolyExplosion(self->s.origin, plane->normal, 2, 450, color, PEF_NORMAL|PEF_SOUND);
+	else	// (somebody walked into it)
+		spawnPolyExplosion(self->s.origin, 2, 450, color, PEF_SOUND);
 	spawn_sprite_explosion( self, self->s.origin, true );
 	//Make the scorch mark
 	weaponScorchMark2(self,other,plane);
@@ -6663,6 +6684,7 @@ void StavrosFlareThink(userEntity_t *self)
 		//remove the tracked entities
 		RELIABLE_UNTRACK(self);
 		gstate->RemoveEntity(self);
+		return;
 	}
 	if(self->s.render_scale.x > 0.80)
 	{
@@ -6852,6 +6874,7 @@ void ThunderSpray_Think( userEntity_t *self)
 	if(hook->time_to_live < gstate->time)
 	{
 		gstate->RemoveEntity(self);
+		return;
 	}
 	else
 	{
@@ -6905,7 +6928,7 @@ void ThunderSpray_Think( userEntity_t *self)
 	}
 	
 	hook->delta_angles += 1;
-	if(hook->delta_angles > 12)
+	if(hook->delta_angles > 11)
 		hook->delta_angles = 0;
 
 	self->nextthink = gstate->time + 0.1;
@@ -7065,7 +7088,7 @@ void nharre_summon( userInventory_s *ptr, userEntity_t *self )
 			
 			if(self->epair)
 			{
-				if(!(_stricmp(self->epair[nEpairsCount].key,"spawnname")) || !(_stricmp(self->epair[nEpairsCount].key,"deathtarget")))
+				if(!(_stricmp(pNewEntity->epair[nEpairsCount].key,"spawnname")) || !(_stricmp(pNewEntity->epair[nEpairsCount].key,"deathtarget")))
 				{
 					pNewEntity->epair[nEpairsCount].value = NULL;		
 				}
@@ -7469,7 +7492,7 @@ CVector findUnobstructedDirection(userEntity_t *ent)
         }
 	}
 
-    return look[bestangle].forward;
+    return look[bestangle >= 0 ? bestangle : 0].forward;
 }
 
 
@@ -7628,7 +7651,9 @@ void nightmareScaredStiff(userEntity_t *self)
 		return;
 	}
 
-    strncpy(modelname, Info_ValueForKey(self->client->pers.userinfo, "modelname"), 64);
+    strncpy(modelname, Info_ValueForKey(self->client->pers.userinfo, "modelname"), 64 - 1);
+
+    modelname[64 - 1] = 0;
 
     if(strstr(modelname, "mikiko"))
 	{
@@ -8566,7 +8591,7 @@ void Kage_Bouncing_Blast( userInventory_s *ptr, userEntity_t *self )
 			
 			if(self->epair)
 			{
-				if(!(_stricmp(self->epair[nEpairsCount].key,"spawnname")))
+				if(!(_stricmp(pNewEntity->epair[nEpairsCount].key,"spawnname")))
 				{
 					pNewEntity->epair[nEpairsCount].value = NULL;		
 				}

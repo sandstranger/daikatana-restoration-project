@@ -126,7 +126,7 @@ void DOOMBAT_Think(userEntity_t *self)
 	}
 	else
 	{
-		if(hook->acro_boost_time > 12.0f)
+		if(hook->acro_boost_time >= 12.0f || hook->acro_boost_time < 0.0f)
 		{	
 			hook->acro_boost_time = 0.0f;
 		}
@@ -796,7 +796,8 @@ void monster_doombat( userEntity_t *self )
 
 	
 	// Mannually setting up the weapon dammage for the fireball.
-	pWeaponAttributes[1].fSpeed = 400;
+	if ( pWeaponAttributes )
+		pWeaponAttributes[1].fSpeed = 400;
 
 	if ( pWeaponAttributes )
 	{

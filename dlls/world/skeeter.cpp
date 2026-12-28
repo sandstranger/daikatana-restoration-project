@@ -467,7 +467,7 @@ void SKEETER_Hatch( userEntity_t *self )
 {
 	playerHook_t *hook = AI_GetPlayerHook( self );
 
-	if ( strstr( hook->cur_sequence->animation_name, "special" ) )
+	if ( strstr( AI_SequenceName(hook), "special" ) )
 	{
 		if ( AI_IsEndAnimation( self ) )
 		{

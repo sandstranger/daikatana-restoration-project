@@ -73,7 +73,9 @@ void SetTeam(userEntity_t *ent)
 
     pc = 0;
 
-    strncpy(s, Info_ValueForKey(ent->client->pers.userinfo, "skinname"), 64);        
+    strncpy(s, Info_ValueForKey(ent->client->pers.userinfo, "skinname"), 64 - 1);
+
+    s[64 - 1] = 0;        
     if(strstr(s,"iko"))
         pc = PLAYERCLASS_MIKIKO;
     else if (strstr(s, "fly"))
@@ -202,9 +204,10 @@ void PlayClientSound(userEntity_t *self, char *soundfile)
 	}
 
 	if (deathmatch->value || coop->value)
-		strncpy(modelname, self->client->pers.body_info.modelname, 64);
+		strncpy(modelname, self->client->pers.body_info.modelname, 64 - 1);
 	else
-		strncpy(modelname, Info_ValueForKey(self->client->pers.userinfo, "modelname"), 64);
+		strncpy(modelname, Info_ValueForKey(self->client->pers.userinfo, "modelname"), 64 - 1);
+	modelname[64 - 1] = 0;
 
     if(strstr(modelname, "mikiko"))
         Com_sprintf(path, sizeof(path),"mikiko/%s", soundfile);
@@ -2180,7 +2183,7 @@ void Client_Use (userEntity_t *self)
 
 void	Client_CheckInertialDamage (userEntity_t *self)
 {
-	float			cur_vel, v_diff, damage, r;
+	float			cur_vel, v_diff, damage = 0, r;
 	int				took_damage, landed;
 	playerHook_t	*hook = (playerHook_t *)self->userHook;
 	playerHook_t	*ihook = AI_GetPlayerHook( self->input_entity );
@@ -2514,7 +2517,7 @@ void	Client_CheckWaterDamage (userEntity_t *self)
 				{
 					if (self == self->input_entity)
 					{
-						int sound_index;
+						int sound_index = 0;
 						if (time_under > 8)
 						{
 							{
@@ -4901,9 +4904,10 @@ void Client_Pain( userEntity_t *self, userEntity_t *other, float kick, int damag
 			//NSS[10/25/99]:This will now randomly select sounds for the cocks.  This is also a new optimized function.
 
 			if (deathmatch->value || coop->value)
-				strncpy(modelname, self->client->pers.body_info.modelname, 64);
+				strncpy(modelname, self->client->pers.body_info.modelname, 64 - 1);
 			else
-				strncpy(modelname, Info_ValueForKey(self->client->pers.userinfo, "modelname"), 64);
+				strncpy(modelname, Info_ValueForKey(self->client->pers.userinfo, "modelname"), 64 - 1);
+			modelname[64 - 1] = 0;
 			
 			if(strstr(modelname, "mikiko"))
 					Max = 8;
@@ -5238,7 +5242,8 @@ void PlayIntroCinematic()
 			}
 			else
 			{
-				strncpy( gstate->szCinematicName, intro_name, 32 );
+				strncpy(gstate->szCinematicName, intro_name, 32 - 1);
+				gstate->szCinematicName[32 - 1] = 0;
 				CIN_RemoveAllEntities();
 			}
         }
@@ -5812,12 +5817,13 @@ void dll_PutClientInServer(userEntity_t *self)
 
 	Client_InitGClient (self, self->s.origin, self->s.angles);
 	
-	if( gstate->nLevelTransitionType != 1 )
+	if( gstate->nLevelTransitionType != 1 && spot )
 	{
 		self->client->pers.vAngles = spot->s.angles;
 	}
 
-	self->spawnflags = spot->spawnflags;
+	if (spot)
+		self->spawnflags = spot->spawnflags;
 
 	int index = self - gstate->g_edicts - 1;
 	client = self->client;

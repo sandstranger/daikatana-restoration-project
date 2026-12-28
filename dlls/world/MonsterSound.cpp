@@ -469,7 +469,7 @@ static void FRAMEDATA_ParseData( userEntity_t *self, frameData_t *pFrameData, ch
 	{
 		case FRAMEDATA_SOUND1:
 		{
-			int nRetValue = sscanf( szData, "%s", szString );
+			int nRetValue = sscanf( szData, "%127s", szString );
 			if ( nRetValue <= 0 )
 			{
 				return;
@@ -496,7 +496,7 @@ static void FRAMEDATA_ParseData( userEntity_t *self, frameData_t *pFrameData, ch
 		}
 		case FRAMEDATA_SOUND2:
 		{
-			int nRetValue = sscanf( szData, "%s", szString );
+			int nRetValue = sscanf( szData, "%127s", szString );
 			if ( nRetValue <= 0 )
 			{
 				return;
@@ -523,7 +523,7 @@ static void FRAMEDATA_ParseData( userEntity_t *self, frameData_t *pFrameData, ch
 		}
 		case FRAMEDATA_FLAG:
 		{
-			int nRetValue = sscanf( szData, "%s", szString );
+			int nRetValue = sscanf( szData, "%127s", szString );
 			if ( nRetValue <= 0 )
 			{
 				return;

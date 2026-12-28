@@ -745,7 +745,7 @@ void KAGE_Die(userEntity_t *self,userEntity_t *inflictor,userEntity_t *attacker,
 			{
 				gstate->WeaponSwitch(head,1);
 				// check head->winfo and see if it is a new weapon (this verifies the switch worked)
-				if (!stricmp( ((weaponInfo_t *)head->winfo)->weaponName,"weapon_daikatana"))
+				if (head->winfo && !stricmp( ((weaponInfo_t *)head->winfo)->weaponName,"weapon_daikatana"))
 				{
 					// the switch failed -- give them a glock and select it.
 					weaponInfo_t *winfo = com->FindRegisteredWeapon( "weapon_glock" );

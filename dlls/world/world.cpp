@@ -708,6 +708,8 @@ void	node_move (userEntity_t *self)
 	playerHook_t	*hook = AI_GetPlayerHook( self );
 
 	MAPNODE_PTR pCurrentNode = NODE_GetNode( hook->pNodeList->pNodeHeader, hook->pNodeList->nCurrentNodeIndex );
+	if (!pCurrentNode)
+		return;
 	pCurrentNode->position = self->s.origin;
 	if (pCurrentNode->marker)
 		pCurrentNode->marker->s.origin = self->s.origin;

@@ -988,6 +988,7 @@ static void DKNeuralAI_ResolveDatasetPath(void)
     const char *configured = dk_neural_dataset ? dk_neural_dataset->string :
         "neural/models/DaikatanaAI.dkt";
     const char *extension;
+    char migrated[DK_NEURAL_MAX_MODEL_PATH];	// (configured points to it afterwards)
 
     /*
      * Keep the live training-dataset format at .dkt.  Older builds used .dkd;
@@ -997,8 +998,6 @@ static void DKNeuralAI_ResolveDatasetPath(void)
     extension = strrchr(configured, '.');
     if (extension && !stricmp(extension, ".dkd"))
     {
-        char migrated[DK_NEURAL_MAX_MODEL_PATH];
-
         Com_sprintf(migrated, sizeof(migrated), "%s", configured);
         migrated[(size_t)(extension - configured)] = '.';
         migrated[(size_t)(extension - configured) + 1] = 'd';

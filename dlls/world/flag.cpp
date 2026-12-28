@@ -321,7 +321,7 @@ void FLAG_Message( int team, userEntity_t *notthis, float time, const char *fmt,
 	char buf[512];
 	va_list		argptr;
 	va_start (argptr,fmt);
-	vsprintf (buf, fmt,argptr);
+	vsnprintf (buf, sizeof(buf), fmt, argptr);
 	va_end (argptr);
 	// Send the message to the people on the team.
 	userEntity_t *ent;

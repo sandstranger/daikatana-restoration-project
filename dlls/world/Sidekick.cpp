@@ -1782,7 +1782,7 @@ static void SIDEKICK_NeuralBuildState(userEntity_t* self, dk_neural_tactical_sta
 		state->owner.formation_distance = state->owner.distance;
 	}
 
-	enemyHook = enemy ? AI_GetPlayerHook(enemy) : NULL;
+	enemyHook = AI_GetCreatureHook(enemy);
 	state->enemy.present = enemy ? 1.0f : 0.0f;
 	if (enemy)
 	{
@@ -1819,7 +1819,7 @@ static void SIDEKICK_NeuralBuildState(userEntity_t* self, dk_neural_tactical_sta
 		state->enemy.movement_pressure = state->enemy.speed * state->enemy.close_range;
 	}
 
-	otherHook = other ? AI_GetPlayerHook(other) : NULL;
+	otherHook = AI_GetCreatureHook(other);
 	if (other && otherHook && AI_IsAlive(other))
 	{
 		state->squad.present = 1.0f;
@@ -3935,7 +3935,10 @@ void SidekickLoadThink(userEntity_t* self)
 	playerHook_t* pHook = AI_GetPlayerHook(self);
 	userEntity_t* pPlayer = NULL;
 
-	unsigned int	nSidekickType;
+	unsigned int	nSidekickType = 0;
+
+	if (!pHook)
+		return;
 
 	if (pHook->type == TYPE_SUPERFLY)
 	{
@@ -4477,7 +4480,7 @@ int SIDEKICK_CheckMonsterType(userEntity_t* self, userEntity_t* monster)
 		{
 			if (self->enemy)
 			{
-				playerHook_t* mhook = AI_GetPlayerHook(self->enemy);
+				playerHook_t* mhook = AI_GetCreatureHook(self->enemy);
 				if (!mhook)
 				{
 					return TRUE;
@@ -4514,7 +4517,7 @@ int SIDEKICK_CheckMonsterType(userEntity_t* self, userEntity_t* monster)
 		// NSS[1/13/00]:Always run from Columns
 		if (self->enemy)
 		{
-			playerHook_t* mhook = AI_GetPlayerHook(self->enemy);
+			playerHook_t* mhook = AI_GetCreatureHook(self->enemy);
 			if (mhook && (mhook->type == TYPE_COLUMN || mhook->type == TYPE_MEDUSA || mhook->type == TYPE_CERBERUS))
 				return FALSE;
 
@@ -4757,7 +4760,7 @@ void Sidekick_Touch(userEntity_t* self, userEntity_t* other, cplane_t* plane, cs
 {
 	if (other)
 	{
-		playerHook_t* ohook = AI_GetPlayerHook(other);
+		playerHook_t* ohook = AI_GetCreatureHook(other);
 		if (ohook)
 		{
 			if ((ohook->type == TYPE_MIKIKO || ohook->type == TYPE_SUPERFLY) && (self->velocity.Length() == 0.0f))
@@ -6715,7 +6718,8 @@ void SIDEKICK_StartDie(userEntity_t* self, userEntity_t* inflictor,
 			{
 				if (pCameraTarget)
 				{
-					camera_set_target(phook->camera, pCameraTarget);
+					if (phook && phook->camera)
+						camera_set_target(phook->camera, pCameraTarget);
 					camera_mode(client_entity, CAMERAMODE_GIBCAM, false);
 				}
 			}
@@ -6786,7 +6790,8 @@ void SIDEKICK_StartDie(userEntity_t* self, userEntity_t* inflictor,
 		//if we are not dead yet.
 		if ((client_entity->inuse != 0) && (client_entity->deadflag == DEAD_NO))
 		{
-			camera_set_target(phook->camera, pCameraTarget);
+			if (phook && phook->camera)
+				camera_set_target(phook->camera, pCameraTarget);
 			camera_mode(client_entity, CAMERAMODE_GIBCAM, false);
 		}
 	}
@@ -6801,7 +6806,8 @@ void SIDEKICK_StartDie(userEntity_t* self, userEntity_t* inflictor,
 			//NSS[11/23/99]:IF we are not dead yet.
 			if ((client_entity->inuse != 0) && (client_entity->deadflag == DEAD_NO))
 			{
-				camera_set_target(phook->camera, pCameraTarget);
+				if (phook && phook->camera)
+					camera_set_target(phook->camera, pCameraTarget);
 				camera_mode(client_entity, CAMERAMODE_GIBCAM, false);
 			}
 
@@ -6997,7 +7003,8 @@ void SIDEKICK_Pain(userEntity_t* self, userEntity_t* pAttacker, float kick, int 
 
 			if (client_entity->inuse != 0)
 			{
-				camera_set_target(phook->camera, pCameraTarget);
+				if (phook && phook->camera)
+					camera_set_target(phook->camera, pCameraTarget);
 				camera_mode(client_entity, CAMERAMODE_GIBCAM, false);
 			}
 
@@ -7563,7 +7570,7 @@ int SIDEKICK_MoveWhileAttacking(userEntity_t* self)
 		MAPNODE_PTR pNode = NODE_GetNode(pGroundNodes, hook->pPathList->pPath->nNodeIndex);
 		_ASSERTE(pNode);
 
-		CVector destPoint = pNode->position;
+		CVector destPoint = pNode ? pNode->position : self->s.origin;
 		if (SIDEKICK_MoveTowardPointWhileAttacking(self, destPoint, TRUE) == TRUE)
 		{
 			// we're already at this node, so delete the first one
@@ -9153,7 +9160,7 @@ void SIDEKICK_SelectBestAttackAnimation(userEntity_t* self)
 	{
 		if (_stricmp(pWeapon->name, "weapon_discus") == 0 && self->velocity.Length() < 10.0f)
 		{
-			if ((!hook->cur_sequence || !strstr(hook->cur_sequence->animation_name, "atak") || AI_IsEndAnimation(self)) && pWeapon->ammo->count > 0 || AI_IsJustFired(hook))
+			if ((!hook->cur_sequence || !strstr(AI_SequenceName(hook), "atak") || AI_IsEndAnimation(self)) && pWeapon->ammo->count > 0 || AI_IsJustFired(hook))
 			{
 				frameData_t* pSequence = FRAMES_GetSequence(self, "atak");
 				AI_ForceSequence(self, pSequence);
@@ -9261,7 +9268,7 @@ void SIDEKICK_UseCurrentWeapon(userEntity_t* self)
 				if (fDistance <= fWeaponRange)
 				{
 					if (!hook->cur_sequence ||
-						!strstr(hook->cur_sequence->animation_name, "atak") ||
+						!strstr(AI_SequenceName(hook), "atak") ||
 						AI_IsEndAnimation(self))
 					{
 						frameData_t* pSequence = FRAMES_GetSequence(self, "atak");
@@ -9927,7 +9934,7 @@ userInventory_t* SIDEKICK_SelectWeapon(userEntity_t* self, userEntity_t* pEnemy,
 
 	if (pEnemy && AI_IsAlive(pEnemy))
 	{
-		playerHook_t* pEnemyHook = AI_GetPlayerHook(pEnemy);
+		playerHook_t* pEnemyHook = AI_GetCreatureHook(pEnemy);
 		if (pEnemyHook)
 		{
 			nFirstChoice = aSidekickCombatData[pEnemyHook->type].nFirstWeaponChoice;
@@ -13272,7 +13279,8 @@ int SIDEKICK_FindRandomWalkPointUsingNodes(userEntity_t* self, CVector& randomWa
 			pDestNode = NODE_GetNode(pNodeHeader, nTargetNodeIndex);
 			_ASSERTE(pDestNode);
 
-			randomWalkPoint = pDestNode->position;
+			if (pDestNode)
+				randomWalkPoint = pDestNode->position;
 
 			bFound = TRUE;
 		}
@@ -14503,6 +14511,8 @@ int SideKick_TalkAmbient(userEntity_t* self, enum Sidekick_Talk VoiceType, int O
 	case HEALTH_RESPONSE4:
 	case HEALTH_RESPONSE5:
 	{
+		if (index_found < 1)	// (none of this kind)
+			return FALSE;
 		Best_Index = Indexes[index_found - 1];
 		break;
 	}
@@ -14549,7 +14559,7 @@ int SIDEKICK_SendMessage(userEntity_t* other, int command, int An_Int, float A_F
 	float time;
 	SideKickCom_t* Kick_Com = NULL;
 	SideKickCom_t* ParseCom = NULL;
-	playerHook_t* hook = AI_GetPlayerHook(other);
+	playerHook_t* hook = AI_GetCreatureHook(other);
 
 	if (hook == NULL)
 	{
@@ -14632,7 +14642,7 @@ int Check_Que(userEntity_t* other, int Type, float Offset)
 	int Number = 0;
 	SideKickCom_t* Kick_Com;
 	SideKickCom_t* Kick_Com_It;
-	playerHook_t* hook = AI_GetPlayerHook(other);
+	playerHook_t* hook = AI_GetCreatureHook(other);
 	if (!hook)
 		return 1;
 	if (hook->type == TYPE_MIKIKO)
@@ -15198,13 +15208,14 @@ void SIDEKICK_StartStop(userEntity_t* self)
 	frameData_t* pSequence = FRAMES_GetSequence(self, szAnimation);
 	if (hook)
 	{
-		if (pSequence != NULL && hook->cur_sequence && hook->cur_sequence->animation_name && !strstr(hook->cur_sequence->animation_name, "amb"))
+		if (pSequence != NULL && hook->cur_sequence && hook->cur_sequence->animation_name && !strstr(AI_SequenceName(hook), "amb"))
 		{
 			AI_ForceSequence(self, szAnimation, pSequence->flags);
 		}
-		else if (hook->cur_sequence && hook->cur_sequence->animation_name && strstr(hook->cur_sequence->animation_name, "amb") && AI_IsEndAnimation(self))
+		else if (hook->cur_sequence && hook->cur_sequence->animation_name && strstr(AI_SequenceName(hook), "amb") && AI_IsEndAnimation(self))
 		{
-			AI_ForceSequence(self, szAnimation, pSequence->flags);
+			if (pSequence)
+				AI_ForceSequence(self, szAnimation, pSequence->flags);
 		}
 	}
 	// NSS[12/13/99]:Hang out for a few seconds;
@@ -15266,9 +15277,9 @@ void SIDEKICK_Stop(userEntity_t* self)
 		}
 		else
 		{
-			mHook = AI_GetPlayerHook(self->enemy);
+			mHook = AI_GetCreatureHook(self->enemy);
 			fDistance = VectorDistance(self->s.origin, self->enemy->s.origin);
-			if (fDistance < mHook->active_distance && AI_IsVisible(self, self->enemy) && self->enemy->enemy == self)
+			if (mHook && fDistance < mHook->active_distance && AI_IsVisible(self, self->enemy) && self->enemy->enemy == self)
 			{
 				AI_RemoveCurrentTask(self, FALSE);
 				return;
@@ -15774,7 +15785,7 @@ void SIDEKICK_CheckAmmoCount(userEntity_t* self)
 	// NSS[2/28/00]:Superfly gets makiko's shiat!
 	if (AI_IsSuperfly(hook) && other)
 	{
-		ohook = AI_GetPlayerHook(other);
+		ohook = AI_GetCreatureHook(other);
 		if (ohook && AI_IsSidekick(ohook))
 		{
 			SIDEKICK_GetAmmoCount(other, &flag_mk);
@@ -15910,8 +15921,8 @@ void SIDEKICK_Think(userEntity_t* self)
 	// NSS[2/28/00]:Updates the status of the Sidekick's ammo
 	if (AI_IsMikiko(hook) && other)
 	{
-		ohook = AI_GetPlayerHook(other);
-		if (AI_IsSidekick(ohook))
+		ohook = AI_GetCreatureHook(other);
+		if (ohook && AI_IsSidekick(ohook))
 			SIDEKICK_CheckAmmoCount(self);
 	}
 	else
@@ -15990,7 +16001,7 @@ void SIDEKICK_Think(userEntity_t* self)
 	// NSS[2/16/00]:
 	if (self->waterlevel > 2)
 	{
-		if (hook->cur_sequence && hook->cur_sequence->animation_name && !strstr(hook->cur_sequence->animation_name, "swim"))
+		if (hook->cur_sequence && hook->cur_sequence->animation_name && !strstr(AI_SequenceName(hook), "swim"))
 			AI_ForceSequence(self, "swim", FRAME_LOOP);
 	}
 
@@ -16119,7 +16130,7 @@ void SIDEKICK_Think(userEntity_t* self)
 		}
 		case TASKTYPE_WAIT:
 		{
-			if (strstr(hook->cur_sequence->animation_name, "run") || strstr(hook->cur_sequence->animation_name, "walk"))
+			if (strstr(AI_SequenceName(hook), "run") || strstr(AI_SequenceName(hook), "walk"))
 			{
 				char szAnimation[16];
 				AI_SelectAmbientAnimation(self, szAnimation);
@@ -16143,7 +16154,7 @@ void SIDEKICK_Think(userEntity_t* self)
 
 			if (hook->cur_sequence)
 			{
-				if (strstr(hook->cur_sequence->animation_name, "atak") || strstr(hook->cur_sequence->animation_name, "jump"))
+				if (strstr(AI_SequenceName(hook), "atak") || strstr(AI_SequenceName(hook), "jump"))
 				{
 					char szAnimation[16];
 					AI_SelectAmbientAnimation(self, szAnimation);
@@ -16288,9 +16299,9 @@ int SIDEKICK_HandleAmbients(userEntity_t* self)
 		if (nGoalType == GOALTYPE_SIDEKICK_STOPGOINGFURTHER ||
 			nGoalType == GOALTYPE_SIDEKICK_TELEPORTANDCOMENEAR)
 		{
-			if (self->velocity.Length() <= 180.0f && (strstr(hook->cur_sequence->animation_name, "walk") || strstr(hook->cur_sequence->animation_name, "run")))
+			if (self->velocity.Length() <= 180.0f && (strstr(AI_SequenceName(hook), "walk") || strstr(AI_SequenceName(hook), "run")))
 			{
-				if (!strstr(hook->cur_sequence->animation_name, "hit"))
+				if (!strstr(AI_SequenceName(hook), "hit"))
 				{
 					char szAnimation[16];
 					AI_SelectAmbientAnimation(self, szAnimation);
@@ -16345,9 +16356,9 @@ int SIDEKICK_HandleAmbients(userEntity_t* self)
 
 #endif DO_AMBIENTS
 	//NSS[12/3/99]:If we are in ambients and we are still using the walking frame... let's not.
-	if (self->velocity.Length() <= 180.0f && (strstr(hook->cur_sequence->animation_name, "walk") || strstr(hook->cur_sequence->animation_name, "run")))
+	if (self->velocity.Length() <= 180.0f && (strstr(AI_SequenceName(hook), "walk") || strstr(AI_SequenceName(hook), "run")))
 	{
-		if (!strstr(hook->cur_sequence->animation_name, "hit"))
+		if (!strstr(AI_SequenceName(hook), "hit"))
 		{
 			char szAnimation[16];
 			AI_SelectAmbientAnimation(self, szAnimation);
@@ -16361,7 +16372,7 @@ int SIDEKICK_HandleAmbients(userEntity_t* self)
 		}
 		AI_ZeroVelocity(self);
 	}
-	else if (self->velocity.Length() <= 48.0f && strstr(hook->cur_sequence->animation_name, "amb"))
+	else if (self->velocity.Length() <= 48.0f && strstr(AI_SequenceName(hook), "amb"))
 	{
 		AI_ZeroVelocity(self);
 	}
@@ -16520,8 +16531,8 @@ int SIDEKICK_HandleFollowing(userEntity_t* self)
 		if (ent)
 		{
 			pOwner = ent;
-			fDistance = VectorDistance(self->s.origin, pOwner->s.origin);
 		}
+		fDistance = VectorDistance(self->s.origin, pOwner->s.origin);
 	}
 	int IsOwnerVisible = AI_IsVisible(self, pOwner);
 
@@ -16728,12 +16739,12 @@ void SIDEKICK_HandleIdle(userEntity_t* self)
 				else
 				{
 					// NSS[12/6/99]:As long as we aren't in the middle of a pain frame.					
-					if (self->velocity.Length() <= 48.0f && (strstr(hook->cur_sequence->animation_name, "walk") || strstr(hook->cur_sequence->animation_name, "run") || strstr(hook->cur_sequence->animation_name, "amb")))
+					if (self->velocity.Length() <= 48.0f && (strstr(AI_SequenceName(hook), "walk") || strstr(AI_SequenceName(hook), "run") || strstr(AI_SequenceName(hook), "amb")))
 					{
 
 						AI_ZeroVelocity(self);
 						// NSS[2/3/00]:Don't do ambient things if crouching
-						if (!strstr(hook->cur_sequence->animation_name, "hit") && !AI_IsCrouching(hook))
+						if (!strstr(AI_SequenceName(hook), "hit") && !AI_IsCrouching(hook))
 						{
 							char szAnimation[16];
 							AI_SelectAmbientAnimation(self, szAnimation);
@@ -16939,7 +16950,7 @@ void SIDEKICK_FaceTowardPoint(userEntity_t* self, CVector& destPoint)
 void SIDEKICK_HandleMoveAway(userEntity_t* self, userEntity_t* other)
 {
 	playerHook_t* hook = AI_GetPlayerHook(self);
-	playerHook_t* ohook = AI_GetPlayerHook(other);
+	playerHook_t* ohook = AI_GetCreatureHook(other);
 
 	//First we move out of their way.. if possible.
 	//if (/*!SIDEKICK_IsStaying( hook )*/ && (other->flags & (FL_CLIENT|FL_BOT)) )
@@ -17111,7 +17122,7 @@ void SIDEKICK_StartEvade(userEntity_t* self)
 {
 	_ASSERTE(self);
 
-	NodeTraverse	NodeT;
+	NodeTraverse	NodeT = {};
 
 	int				Trap = 0;
 
@@ -17231,7 +17242,7 @@ void SIDEKICK_StartEvade(userEntity_t* self)
 // ----------------------------------------------------------------------------
 void SIDEKICK_Evade(userEntity_t* self)
 {
-	NodeTraverse				NodeT;
+	NodeTraverse				NodeT = {};
 	playerHook_t* hook = AI_GetPlayerHook(self);
 	float fDistance = 0.0f;
 
@@ -17313,7 +17324,7 @@ void SIDEKICK_Evade(userEntity_t* self)
 					else
 					{
 						//	nowhere to run to, hang out a bit and get the shit kicked out of us... 
-						AI_AddNewTaskAtFront(self, TASKTYPE_SIDEKICK_STOP, hook->owner->s.origin);
+						AI_AddNewTaskAtFront(self, TASKTYPE_SIDEKICK_STOP, self->s.origin);
 					}
 					return;
 				}
@@ -17338,7 +17349,7 @@ void SIDEKICK_Evade(userEntity_t* self)
 			else
 			{
 				//	nowhere to run to, hang out a bit and get the shit kicked out of us... 
-				AI_AddNewTaskAtFront(self, TASKTYPE_SIDEKICK_STOP, hook->owner->s.origin);
+				AI_AddNewTaskAtFront(self, TASKTYPE_SIDEKICK_STOP, self->s.origin);
 			}
 
 		}
@@ -18085,12 +18096,12 @@ int SIDEKICK_AttackPlayerUpdateRangeAttackMovement(userEntity_t* self)
 						_ASSERTE(FALSE);
 					}
 
-	playerHook_t* pEnemyHook = AI_GetPlayerHook(pEnemy);
+	playerHook_t* pEnemyHook = AI_GetCreatureHook(pEnemy);
 	if (pEnemy->flags & FL_CLIENT)
 	{
 		pEnemyHook = AI_GetPlayerHook(pEnemy->input_entity);
 	}
-	if (bCanSeeEnemy != NOT_VISIBLE && AI_IsJustFired(pEnemyHook))
+	if (bCanSeeEnemy != NOT_VISIBLE && pEnemyHook && AI_IsJustFired(pEnemyHook))
 	{
 		if (pEnemy->flags & FL_CLIENT)
 		{

@@ -240,7 +240,9 @@ static void bot_choose_netname( userEntity_t *self )
 		char line[256] = { "\0" };
 		while ( gstate->FS_Gets( line, 256, f ) && i < 256 )
 		{
-			sscanf( line, "%s", bot_names[i++] );
+			bot_names[i][0] = 0;	// (an empty line: no name)
+			if ( sscanf( line, "%39s", bot_names[i] ) == 1 )
+				i++;
 		}
 		num_names = i;
 
@@ -265,12 +267,20 @@ static void bot_choose_netname( userEntity_t *self )
 		strcpy(bot_names[14], "Cornholio");
 		strcpy(bot_names[15], "The Q Continuum");
 		strcpy(bot_names[16], "Vehement");
-		strcpy(bot_names[16], "Dopey");
+		strcpy(bot_names[17], "Dopey");
 
 		num_names = 18;
 	}
 
-	strcpy( szBotName, bot_names[(int)floor((float)num_names * rnd())] );
+	// (a file of names without a name in it)
+	if ( num_names <= 0 )
+	{
+		strcpy( bot_names[0], "Bot" );
+		num_names = 1;
+	}
+
+	int nName = (int)floor((float)num_names * rnd());
+	strcpy( szBotName, bot_names[nName < num_names ? nName : num_names - 1] );
 
 	self->netname = szBotName;
 }

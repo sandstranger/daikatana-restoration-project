@@ -713,7 +713,7 @@ userEntity_t *ai_throw_gib( userEntity_t *self, char *model, CVector &offset,CVe
 {
 	userEntity_t	*gib;
 	CVector			dir;
-	float			damage_mult,scale_mod[3];
+	float			damage_mult,scale_mod[3] = { 0.038f, 0.038f, 0.038f };
 	CVector			mins, maxs;
 	char			model_type[128];
 	CVector			GibDir;

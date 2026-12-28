@@ -198,7 +198,7 @@ void hosportal_give_health_think( userEntity_t *self )
 	hosportal_header();
 
 	// SCG[10/29/99]: Get the player hook
-	playerHook_t	*pPlayerHook = ( playerHook_t * ) pHosportalHook->activator->userHook;
+	playerHook_t	*pPlayerHook = pHosportalHook->activator ? ( playerHook_t * ) pHosportalHook->activator->userHook : NULL;
 
 	// SCG[10/29/99]: make sure it's valid
 	if( pPlayerHook == NULL )

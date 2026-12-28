@@ -99,7 +99,7 @@ void AI_Knight2TakeCover( userEntity_t *self )
 
 //	frameData_t *pSequence = NULL;// SCG[1/23/00]: not used
 	if ( hook->cur_sequence &&
-	     (strstr( hook->cur_sequence->animation_name, "atak" ) || strstr( hook->cur_sequence->animation_name, "stand" )) )
+	     (strstr( AI_SequenceName(hook), "atak" ) || strstr( AI_SequenceName(hook), "stand" )) )
 	{
 //		pSequence = FRAMES_GetSequence( self, "ataka" );
 		FRAMES_GetSequence( self, "ataka" );// SCG[1/23/00]: pSequence not used

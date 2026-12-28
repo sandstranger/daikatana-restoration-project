@@ -300,9 +300,9 @@ void cryotech_start_die( userEntity_t *self, userEntity_t *inflictor, userEntity
 	{ 
 		if( hook->cur_sequence )
 		{
-			if( strstr( hook->cur_sequence->animation_name, "caa" ) ||
-				strstr( hook->cur_sequence->animation_name, "camb" ) ||
-				!strcmp( hook->cur_sequence->animation_name, "aabaa" ) )
+			if( strstr( AI_SequenceName(hook), "caa" ) ||
+				strstr( AI_SequenceName(hook), "camb" ) ||
+				!strcmp( AI_SequenceName(hook), "aabaa" ) )
 			{
 				AI_ForceSequence( self, "diec" );
 			}

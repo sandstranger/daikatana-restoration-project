@@ -99,7 +99,7 @@ void ragemaster_attack (userEntity_t *self)
 
     if ( AI_IsFacingEnemy( self, self->enemy ) )
     {
-	    if(hook && hook->cur_sequence && hook->cur_sequence->animation_name && strstr(hook->cur_sequence->animation_name,"atak"))
+	    if(hook && hook->cur_sequence && hook->cur_sequence->animation_name && strstr(AI_SequenceName(hook),"atak"))
 		{
 			if ( AI_IsReadyToAttack1( self ))
 			{

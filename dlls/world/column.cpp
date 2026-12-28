@@ -364,7 +364,7 @@ void column_start_die( userEntity_t *self, userEntity_t *inflictor, userEntity_t
 	// Is it the hammer?
 	if( (inflictor && inflictor->inventory && // only an entity with inventory will have a hammer
 	     inflictor->curWeapon && inflictor->curWeapon->name &&
-	     !_stricmp( inflictor->curWeapon->name, "weapon_hammer" )) || !_stricmp( inflictor->className, "hammer_controller" ))
+	     !_stricmp( inflictor->curWeapon->name, "weapon_hammer" )) || ( inflictor && inflictor->className && !_stricmp( inflictor->className, "hammer_controller" ) ))
 	{
 		// call AI_StartDie, which does generic dying stuff
 		//AI_AddNewTaskAtFront(self,TASKTYPE_DIE,FALSE);

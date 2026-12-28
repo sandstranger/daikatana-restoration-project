@@ -68,7 +68,7 @@ void FROG_Think(userEntity_t *self)
 			{
 				if(hook->cur_sequence->animation_name)
 				{
-					if(!strstr(hook->cur_sequence->animation_name,"swim"))
+					if(!strstr(AI_SequenceName(hook),"swim"))
 					{
 						AI_ForceSequence(self,"swima");
 					}

@@ -43,7 +43,7 @@ void	Ignore_AddName (char *line, int char_count, int is_comment)
 			break;
 	}
 
-	if (is_comment == false && char_count > 0)
+	if (is_comment == false && char_count > 0 && ignore_Count < (int)(sizeof (ignore_List) / sizeof (ignore_List [0])))
 	{
 		//	end of line, so copy current line 
 		line [char_count] = 0x00;
@@ -155,7 +155,7 @@ static	char *Ignore_strstr (char *string, char *subString)
 	char	str [1024];
 	int		i;
 
-	if (strlen (subString) > 1024 || strlen (subString) > strlen (string) || strlen (string) > 1024)
+	if (strlen (subString) >= sizeof (sub) || strlen (subString) > strlen (string) || strlen (string) >= sizeof (str))
 		return	NULL;
 
 	for (i = 0; i < strlen (subString) + 1; i++)

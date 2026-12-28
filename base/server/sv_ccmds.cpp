@@ -541,6 +541,12 @@ void SV_ReadServerFile (void)
 	Com_sprintf (name, sizeof(name), "%s/save/current/game.ssv", FS_SaveGameDir());
 
 	ge->ReadGame (name);
+	// the game made its entities anew: the clients' pointers went to the freed ones until they connected again
+	if (svs.clients)
+	{
+		for (int i = 0; i < maxclients->value; i++)
+			svs.clients[i].edict = EDICT_NUM(i + 1);
+	}
 }
 // cek[6-16-00]: deferred autosave implementation.
 void SV_DoAutoSave()

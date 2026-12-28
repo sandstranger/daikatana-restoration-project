@@ -262,6 +262,7 @@ void boltFade(userEntity_t *self)
 		if( (self->s.alpha -= 0.05) < 0.1)
 		{
 			self->remove(self);
+			return;
 		}
 //		else
 //		{

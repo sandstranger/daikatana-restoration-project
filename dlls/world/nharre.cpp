@@ -239,7 +239,7 @@ void nharre_set_attack_seq( userEntity_t *self, int always_teleport )
 	else if (!SIDEKICK_HasTaskInQue(self,TASKTYPE_MOVETOLOCATION) && self->enemy)// NSS[12/13/99]:Otherwise let's move around some... 
 	{
 		CVector				AwayPoint;
-		NodeTraverse		NodeT;
+		NodeTraverse		NodeT = {};
 		float fDistanceFrom	= VectorDistance(self->s.origin, self->enemy->s.origin);
 
 		AI_SetStateRunning(hook);

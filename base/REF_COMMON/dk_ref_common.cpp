@@ -92,7 +92,7 @@ void LoadPCX(const char *filename, byte **pic, byte **palette, int *width, int *
                 runLength = 1;
             }
 
-            while (runLength-- > 0) {
+            while (runLength-- > 0 && x <= pcx->xmax) {	// (a run of a damaged file went past the end of the picture)
                 pix[x++] = dataByte;
             }
         }

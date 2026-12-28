@@ -110,7 +110,7 @@ void skel_begin_attack( userEntity_t *self )
 	else
 	{
 		// chase attack
-		if( strcmp( hook->cur_sequence->animation_name, "atakf" ) )
+		if( strcmp( AI_SequenceName(hook), "atakf" ) )
 			AI_StartSequence( self, "atakf", FRAME_LOOP );
 
 		hook->nAttackMode = ATTACKMODE_CHASE;
@@ -151,7 +151,7 @@ void skel_attack (userEntity_t *self)
 		}
 	}
 
-	if(strstr(hook->cur_sequence->animation_name,"atak"))
+	if(strstr(AI_SequenceName(hook),"atak"))
 	{
 		AI_PlayAttackSounds( self );
 

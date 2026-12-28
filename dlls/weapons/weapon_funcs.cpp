@@ -447,7 +447,7 @@ int weapon_trace_attack(userEntity_t* self, int damage, int num_bullets, int dis
 					hit_a_monster = 2;
 					//                    weaponBloodSplat (tr.ent, temp, end, tr.endpos, 96.0);
 				}
-				if (tr.ent && tr.ent->solid == SOLID_BSP || tr.ent->takedamage == DAMAGE_NO)
+				if (tr.ent && (tr.ent->solid == SOLID_BSP || tr.ent->takedamage == DAMAGE_NO))
 				{
 					weaponScorchMark(tr, SM_BULLET);
 					//                    CVector v3dir = dir;// SCG[1/24/00]: not used
@@ -1621,7 +1621,8 @@ void frameUpdate(userEntity_t* self)
 		{
 			playerHook_t* hook = (playerHook_t*)self->owner->userHook;
 
-			hook->weapon_next(self->owner);
+			if (hook && hook->weapon_next)
+				hook->weapon_next(self->owner);
 			self->s.frameInfo.frameFlags &= ~FRAME_WEAPONSWITCH;
 		}
 		else if (winfo && winfo->flags & WFL_LOOPAMBIENT_ANIM)      // a FRAME_ONCE anim is finished, loop ambient?
@@ -3040,7 +3041,8 @@ void    weaponTouchDefault(userEntity_t* self, userEntity_t* other, cplane_t* pl
 			if (other->client)
 			{
 				char autoweap[5];
-				strncpy(autoweap, Info_ValueForKey(other->client->pers.userinfo, "cl_autowweaponswitch"), 5);
+				strncpy(autoweap, Info_ValueForKey(other->client->pers.userinfo, "cl_autowweaponswitch"), sizeof(autoweap) - 1);
+				autoweap[sizeof(autoweap) - 1] = 0;
 				if (!strnicmp(autoweap, "0", 1))
 					tryAutoSwitch = 0;
 
@@ -4547,7 +4549,8 @@ short debris_mass[] = { 15,15,			// wood
 						 20,20,20,20,	// robot(metal)
 						 25,25,25,		// rock
 						 15,			// bone
-						 15				// ice
+						 15,				// ice
+						 15				// sand (DEBRIS_SAND: no model)
 };
 
 char* debris_sounds[] = { "global/e_woodbreak.wav",		// wood sounds 0,5

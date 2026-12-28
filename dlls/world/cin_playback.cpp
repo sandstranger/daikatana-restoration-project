@@ -136,7 +136,8 @@ void SetServerState(qboolean bCinematicPlaying, const char *pszCinematicName )
 		gstate->bCinematicPlaying = bCinematicPlaying;
 		if( pszCinematicName != NULL )
 		{
-			strncpy( gstate->szCinematicName, pszCinematicName, 32 );
+			strncpy(gstate->szCinematicName, pszCinematicName, 32 - 1);
+			gstate->szCinematicName[32 - 1] = 0;
 		}
 
 	}

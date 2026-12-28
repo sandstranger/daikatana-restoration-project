@@ -79,7 +79,7 @@ char	*com_vtos (CVector &v)
 
 void	com_VecToYPR (CVector &vec2, CVector &vec1)
 {
-	float	yaw, pitch, forward, roll;
+	float	yaw, pitch, forward, roll = 0;
 
 	if (vec1.y == 0 && vec1.x == 0)
 	{
@@ -1609,7 +1609,7 @@ void com_Damage ( userEntity_t *target,
 				  unsigned long damage_flags )
 {
 	CVector			temp, velocity, dir, vecKickView;
-	float			mod_damage;
+	float			mod_damage = 0;
 	playerHook_t	*hook = NULL, *ahook = NULL;
 	int				pain_chance;
     qboolean        ignore_damage = false;
@@ -1701,7 +1701,7 @@ void com_Damage ( userEntity_t *target,
 		}
 
 		if ( !ignore_damage && (damage_flags & (DAMAGE_SLIME|DAMAGE_POISON)) && (serverState.episode == 2) && 
-			 (target->client->pers.fAntidotePoints > 0.0f) && (hook->items & IT_ANTIDOTE) )
+			 target->client && hook && (target->client->pers.fAntidotePoints > 0.0f) && (hook->items & IT_ANTIDOTE) )
 		{
 			userInventory_t *antidote = serverState.InventoryFindItem(target->inventory,"item_antidote");
 			if (!antidote)
@@ -1733,7 +1733,7 @@ void com_Damage ( userEntity_t *target,
 	else
 	{
 		// do we have an owner?
-		if (attacker->owner) 
+		if (attacker->owner && (attacker->owner->flags & (FL_CLIENT|FL_BOT|FL_MONSTER))) 
 			ahook = (playerHook_t *) attacker->owner->userHook;
 	}
 	
@@ -2751,6 +2751,8 @@ userEntity_t	*com_SpawnDynamicEntity (userEntity_t *self, char *szClassName, boo
 		for(int i = 0; i < nEpairsCount; i++)
 		{
 			// don't add the 'spawnname' key or create another entity of 'targetname'
+			if (!self->epair[i].value)	// (one that has been summoned itself: "spawnname" without a value)
+				continue;
 			if (stricmp(self->epair[i].key, "spawnflags") != 0 || _stricmp(self->className,"target_monster_spawn")==0)
 			{
 				int nKeyLength = strlen( self->epair[i].key );
@@ -3649,7 +3651,7 @@ void	com_Warning (char *fmt, ...)
 	va_list		argptr;
 
 	va_start (argptr,fmt);
-	vsprintf (msg,fmt,argptr);
+	vsnprintf (msg, sizeof(msg), fmt, argptr);
 	va_end (argptr);
 
 #ifdef	HALT_ON_ERRORS
@@ -3676,7 +3678,7 @@ void	com_Error (char *fmt, ...)
 	va_list		argptr;
 
 	va_start (argptr,fmt);
-	vsprintf (msg,fmt,argptr);
+	vsnprintf (msg, sizeof(msg), fmt, argptr);
 	va_end (argptr);
 
 	gi.Error (msg);
@@ -4381,14 +4383,15 @@ void com_trackEntity(trackInfo_t *tinfo,short broadcasttype)
 		serverState.WriteLong(tinfo->modelindex2);                      // Second model index
    if (tinfo->flags & TEF_SCALE2)
 		serverState.WriteFloat(tinfo->scale2);                          // Second scale for Above Model 
-   if (tinfo->flags & TEF_HARDPOINT)
-		serverState.WriteString(tinfo->HardPoint_Name);					// Specific name for the hardpoint
-   if (tinfo->flags & TEF_HARDPOINT2)
-		serverState.WriteString(tinfo->HardPoint_Name2);				// Specific name for the hardpoint2 //NSS[11/7/99]:
+   // (the client reads the numbers first, then the names)
    if (tinfo->flags & TEF_LONG1)
 		serverState.WriteLong(tinfo->Long1);							// Specific name for the hardpoint2 //NSS[11/7/99]:
    if (tinfo->flags & TEF_LONG2)
 		serverState.WriteLong(tinfo->Long2);							// Specific name for the hardpoint2 //NSS[11/7/99]:
+   if (tinfo->flags & TEF_HARDPOINT)
+		serverState.WriteString(tinfo->HardPoint_Name);					// Specific name for the hardpoint
+   if (tinfo->flags & TEF_HARDPOINT2)
+		serverState.WriteString(tinfo->HardPoint_Name2);				// Specific name for the hardpoint2 //NSS[11/7/99]:
    
    switch (broadcasttype)
    {

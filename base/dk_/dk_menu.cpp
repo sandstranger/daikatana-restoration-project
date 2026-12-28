@@ -798,6 +798,8 @@ void DKM_ShutdownString(const char *format, ...) {
     //print to a buffer.
     char string[2048];
     _vsnprintf(string, 2048, format, args);
+    va_end(args);
+    string[sizeof(string) - 1] = 0;
 	
     menu.ShutdownString(string);
 }

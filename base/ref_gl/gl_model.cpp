@@ -1941,7 +1941,9 @@ void BeginRegistration (const char *model)
 	// explicitly free the old map if different
 	// this guarantees that mod_known[0] is the world map
 	flushmap = ri.Cvar_Get ("flushmap", "0", CVAR_ARCHIVE);
-	if ( strcmp(mod_known[0].name, fullname) || flushmap->value)
+	// (its planes and visibility are the collision model's: when the server has loaded another map in between and
+	// come back, before the client got to register that one, they are gone, and the map is loaded anew)
+	if ( strcmp(mod_known[0].name, fullname) || flushmap->value || mod_known[0].planes != (mplane_t *) ri.bspModel->planes)
 		Mod_Free (&mod_known[0]);
 	r_worldmodel = Mod_ForName(fullname, true, RESOURCE_LEVEL);
 

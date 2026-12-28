@@ -187,6 +187,10 @@ void SB_DrawString(int32 x, int32 y, const char *str, int32 max_pixel_width, int
         int32 num_chars = strlen(str);
 		if (num_chars > max_chars)
 			num_chars = max_chars;
+		if (num_chars > 250)	// (final_str below, with the dots)
+			num_chars = 250;
+		if (num_chars < 0)
+			num_chars = 0;
 		
         //copy that many characters from the string to a new buffer.
         char final_str[256];
@@ -1238,7 +1242,8 @@ void sb_ParseScoreboardMessageCTF()
 	CTFInfo_t *ctf_info = NULL;
 	for (i = 0; i < numscores; i++)
 	{
-		ctf_info = &g_MultiScoreboard.ctf_info[i];
+		CTFInfo_t spare;	// (more teams than there is room for: read, not kept)
+		ctf_info = i < (int)(sizeof(g_MultiScoreboard.ctf_info) / sizeof(g_MultiScoreboard.ctf_info[0])) ? &g_MultiScoreboard.ctf_info[i] : &spare;
 		ctf_info->num		= MSG_ReadShort (&net_message);
 		ctf_info->captures	= MSG_ReadShort (&net_message);
 		ctf_info->score		= MSG_ReadShort (&net_message);

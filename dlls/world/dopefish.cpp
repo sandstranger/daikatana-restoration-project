@@ -111,7 +111,7 @@ void DOPEFISH_Think(userEntity_t *self)
 	
 	playerHook_t *hook = AI_GetPlayerHook(self);
 	// NSS[3/14/00]:Deal with attacking only in a specific range
-	if((self->enemy && hook) || hook->owner)
+	if(hook && (self->enemy || hook->owner))
 	{
 		float Dist;
 		if(hook->owner == NULL)

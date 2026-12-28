@@ -122,7 +122,7 @@ static void bprint (char *fmt, ...)
 	va_list	ap;
 
 	va_start (ap, fmt);
-	vsprintf (szBuf, fmt, ap);
+	vsnprintf (szBuf, sizeof(szBuf), fmt, ap);
 	va_end (ap);
 
 	gi.bprintf (PRINT_HIGH, "%s", szBuf);
@@ -140,7 +140,7 @@ static void sprint (edict_t *ent, char *fmt, ...)
 	va_list	ap;
 
 	va_start (ap, fmt);
-	vsprintf (szBuf, fmt, ap);
+	vsnprintf (szBuf, sizeof(szBuf), fmt, ap);
 	va_end (ap);
 
 	gi.cprintf (ent, PRINT_HIGH, "%s", szBuf);

@@ -65,9 +65,10 @@ CBuffer<buffer_len>::CBuffer(const char *format_string, ...) {
     //call _vsnprintf
     _vsnprintf(buffer, buffer_len, format_string, args);
 #else
-	int len = vsprintf(buffer, format_string, args);
+	int len = vsnprintf(buffer, buffer_len, format_string, args);
 	assert(len < buffer_len);
 #endif
+    va_end(args);
 
     //put a null at the end.
     buffer[buffer_len - 1] = '\0';
@@ -84,9 +85,10 @@ void CBuffer<buffer_len>::Set(const char *format_string, ...) {
     //call _vsnprintf
     _vsnprintf(buffer, buffer_len, format_string, args);
 #else
-	int len = vsprintf(buffer, format_string, args);
+	int len = vsnprintf(buffer, buffer_len, format_string, args);
 	assert(len < buffer_len);
 #endif
+    va_end(args);
 
     //put a null at the end.
     buffer[buffer_len - 1] = '\0';

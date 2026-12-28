@@ -2161,7 +2161,8 @@ void trigger_changelevel_use( userEntity_t *self, userEntity_t *other, userEntit
 		}
 		else
 		{
-			strncpy( gstate->szCinematicName, pTrigHook->pCineScript, 32 );
+			strncpy(gstate->szCinematicName, pTrigHook->pCineScript, 32 - 1);
+			gstate->szCinematicName[32 - 1] = 0;
 			CIN_RemoveAllEntities();
 		}
 	}
@@ -2534,7 +2535,7 @@ void trigger_changelevel_touch( userEntity_t *self, userEntity_t *other, cplane_
 
 	if( ( self->spawnflags & CHANGELEVEL_REQUIRES_SUPERFLY ) && !(sv_no_sidekicks && sv_no_sidekicks->value > 0.0f) )
 	{
-		playerHook_t *pSuperflyHook;
+		playerHook_t *pSuperflyHook = NULL;
 		if( pSuperfly != NULL )
 		{
 			pSuperflyHook = ( playerHook_t * ) pSuperfly->userHook;
@@ -2775,6 +2776,7 @@ void trigger_changetarget( userEntity_t *self )
 	{
 		gstate->Con_Dprintf ("WARNING: invalid trigger_changetarget at %s\n",com->vtos(self->s.origin));
 		self->remove(self);
+		return;
 	}
 
 	self->touch = NULL;
@@ -2895,7 +2897,8 @@ void trigger_script_use( userEntity_t *self, userEntity_t *other, userEntity_t *
 		}
 		else
 		{
-			strncpy( gstate->szCinematicName, hook->pCineScript, 32 );
+			strncpy(gstate->szCinematicName, hook->pCineScript, 32 - 1);
+			gstate->szCinematicName[32 - 1] = 0;
 			CIN_RemoveAllEntities();
 		}
 	}

@@ -189,6 +189,7 @@ void ZapFlareRotateThink(userEntity_t *self)
 	if(hook->time_to_live < gstate->time)
 	{
 		gstate->RemoveEntity(self);
+		return;
 	}
 	self->s.alpha = self->s.alpha * hook->delta_alpha;
 	self->s.render_scale = self->s.render_scale * 0.85;
@@ -628,6 +629,7 @@ void StavrosFlareThink(userEntity_t *self)
 		//remove the tracked entities
 		RELIABLE_UNTRACK(self);
 		gstate->RemoveEntity(self);
+		return;
 	}
 	if(self->s.render_scale.x > 0.80)
 	{

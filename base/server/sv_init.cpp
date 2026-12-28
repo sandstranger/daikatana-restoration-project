@@ -567,7 +567,8 @@ void SV_Map (qboolean attractloop, char *levelstring, qboolean loadgame)
 
 	if (strlen(level) >= 5)  // standard map name?  (ie: e1m2)
 	{
-		strncpy(pluck_mapnum,&levelstring[4],1);
+		pluck_mapnum[0] = levelstring[4];	// (strncpy of one character left it without its end)
+		pluck_mapnum[1] = 0;
 		Cvar_Set("sv_mapnum", pluck_mapnum);
 	}
 	else

@@ -171,7 +171,7 @@ void use(userInventory_s *ptr, userEntity_t *self)
 
 short inTargetList(userEntity_t *entLeaderBolt, userEntity_t *target)
 {
- 	zHook_t	*zHook = (zHook_t *)entLeaderBolt->userHook;
+ 	zHook_t	*zHook = entLeaderBolt ? (zHook_t *)entLeaderBolt->userHook : NULL;
 	if (!entLeaderBolt || !entLeaderBolt->inuse || !zHook)
 		return -1;		// don't want to add if something's broken.
 
@@ -227,7 +227,10 @@ void boltRemove(userEntity_t *entBolt)
 
 void boltZap(userEntity_t *entBolt)
 {
-	if (!entBolt || !EntIsAlive(entBolt->owner))
+	if (!entBolt)
+		return;
+
+	if (!EntIsAlive(entBolt->owner))
 	{
 		entBolt->remove(entBolt);
 		return;

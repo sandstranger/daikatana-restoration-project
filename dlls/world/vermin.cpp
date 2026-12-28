@@ -187,7 +187,7 @@ void vermin_jump_attack( userEntity_t *self )
 
         hook->nSpecificAttackMode = SPECIFICATTACKMODE_JUMP;
 
-		if( hook->cur_sequence && !strstr( hook->cur_sequence->animation_name, "atakd" ) )
+		if( hook->cur_sequence && !strstr( AI_SequenceName(hook), "atakd" ) )
 			AI_StartSequence( self, "atakd" );
 	}
 
@@ -229,7 +229,7 @@ void vermin_ranged_attack( userEntity_t *self )
 
 	AI_FaceTowardPoint( self, self->enemy->s.origin );
 
-	if ( strstr( hook->cur_sequence->animation_name, "atak" ) )
+	if ( strstr( AI_SequenceName(hook), "atak" ) )
 	{
 		AI_PlayAttackSounds( self );
 

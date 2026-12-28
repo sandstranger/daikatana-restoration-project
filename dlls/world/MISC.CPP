@@ -3420,6 +3420,7 @@ void	debris_fall2(userEntity_t *self)
 	{
 		func_explosive_count--;
 		self->remove(self);
+		return;
 	}
 	self->nextthink = gstate->time + 0.05f;
 }

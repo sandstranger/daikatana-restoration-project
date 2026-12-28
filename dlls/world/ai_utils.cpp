@@ -63,7 +63,7 @@ void AI_Dprintf( char *fmt, ... )
 	va_list	ap;
 
 	va_start (ap, fmt);
-	vsprintf (szBuf, fmt, ap);
+	vsnprintf (szBuf, sizeof(szBuf), fmt, ap);
 	va_end (ap);
 
 	gstate->Con_Dprintf (szBuf);
@@ -212,7 +212,7 @@ void ai_debug_print( userEntity_t *self, char *fmt, ... )
 	if ( self->flags & FL_DEBUG )
 	{
 		va_start (argptr,fmt);
-		vsprintf (msg,fmt,argptr);
+		vsnprintf (msg, sizeof(msg), fmt, argptr);
 		va_end (argptr);
 
 		gstate->Con_Dprintf ("%s", msg);
@@ -1779,7 +1779,8 @@ int AI_IsClearShot( userEntity_t *self, userEntity_t *pEntity )
 				           (pWeapon->ofs.y * forward) + (pWeapon->ofs.z * up);
 
 	tr = gstate->TraceLine_q2( weaponOrigin, pEntity->s.origin, self, MASK_SHOT );
-    if ( tr.ent && AI_IsAlive( tr.ent ) && tr.ent != pEntity )
+    if ( tr.ent && AI_IsAlive( tr.ent ) && tr.ent != pEntity &&
+         ( tr.ent->flags & ( FL_MONSTER | FL_BOT | FL_CLIENT ) ) )	// (a crate's or a door's hook is another one)
     {
         playerHook_t *hook = AI_GetPlayerHook( self );
 
@@ -1910,7 +1911,8 @@ void AI_DoSpawnName( userEntity_t *self )
 		userEntity_t *pNewEntity = com->SpawnDynamicEntity (self, self->spawnname, bIsMonster);
 		
 		//NSS[11/16/99]:Added this so monsters can pass along spawnflags.
-		pNewEntity->spawnflags = self->nSidekickFlag;
+		if ( pNewEntity )
+			pNewEntity->spawnflags = self->nSidekickFlag;
 		// SCG[1/23/00]: pNewEntity needs to be checked for both cases
 		//        if ( pNewEntity && bIsMonster )
         if ( pNewEntity )

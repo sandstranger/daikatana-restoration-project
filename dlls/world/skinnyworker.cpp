@@ -137,7 +137,7 @@ void SKINNYWORKER_StartHide( userEntity_t *self )
 void SKINNYWORKER_Hide( userEntity_t *self )
 {
 	_ASSERTE( self );
-	NodeTraverse				NodeT;
+	NodeTraverse				NodeT = {};
 	playerHook_t *hook = AI_GetPlayerHook( self );
 	if(hook)
 	{

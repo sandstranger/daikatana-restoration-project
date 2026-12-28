@@ -296,7 +296,7 @@ void	camera_best_angle (userEntity_t *camera, CVector &best_org)
 	CVector			end		[NUMDIR][NUMPITCH];
 	float			yaw_add, yaw, yaw_start;
 	float			best_yaw, best_pitch;
-	int				y, i, lo, hi, best_num, best_y;
+	int				y, i, lo, hi, best_num = 0, best_y = 0;
 	CVector			org, temp, goal_org;
 	CVector			mins, maxs;
 
@@ -2222,6 +2222,7 @@ void	camera_toggle (userEntity_t *self)
 		camera_start (self, gstate->GetCvar ("developer") );
 		camera_mode (self, CAMERAMODE_DEFAULT, gstate->GetCvar ("developer") );
 
+        if (!phook->camera) return;
         chook = (cameraHook_t *) phook->camera->userHook;
         if (check_cinematic_camera(self, chook, NULL) == true) return;
     }

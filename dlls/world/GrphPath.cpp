@@ -138,6 +138,9 @@ __inline static NODEPTR GetFreeNode()
 
    NODEPTR pNode	 = pCurrentFreeNode;
 
+   if ( !pNode )
+   	return NULL;
+
    pCurrentFreeNode = pCurrentFreeNode->pNextFreeNode;
 
    nNumFreeNodes--;

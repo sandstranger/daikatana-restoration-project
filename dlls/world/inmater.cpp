@@ -95,7 +95,8 @@ static int inmater_IsClearShot( userEntity_t *self, userEntity_t *pEnemy )
 				               (offset.y * forward) + (offset.z * up);
 
         tr = gstate->TraceLine_q2( weaponOrigin, pEnemy->s.origin, self, MASK_SHOT );
-        if ( tr.ent && AI_IsAlive( tr.ent ) && tr.ent != pEnemy )
+        if ( tr.ent && AI_IsAlive( tr.ent ) && tr.ent != pEnemy &&
+             ( tr.ent->flags & ( FL_MONSTER | FL_BOT | FL_CLIENT ) ) )
         {
             playerHook_t *hook = AI_GetPlayerHook( self );
 
@@ -591,13 +592,13 @@ void inmater_do_attack(userEntity_t *self)
 	}
 	AI_FaceTowardPoint( self, self->enemy->s.origin );
 
-    if( hook->cur_sequence && strstr( hook->cur_sequence->animation_name, "atak" ) )
+    if( hook->cur_sequence && strstr( AI_SequenceName(hook), "atak" ) )
     {
         AI_PlayAttackSounds( self );
 
 	    int bAttackReady = AI_IsReadyToAttack1( self );
 
-        if( strstr( hook->cur_sequence->animation_name, "atakc" ) )
+        if( strstr( AI_SequenceName(hook), "atakc" ) )
 	    {
 		    // ranged attack
             // do the strafing fires

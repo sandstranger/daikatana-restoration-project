@@ -1468,7 +1468,7 @@ extern	void	spawn_sprite_explosion (userEntity_t *self, CVector &org, int play_s
 void item_black_box_think(userEntity_t * self)
 {
 	CVector vTemp;
-	userEntity_t	*pEntity;
+	userEntity_t	*pEntity = NULL;
 	int				nIndex = ( int ) self->hacks;
 	
 	if(self->hacks_int >= EXPLOSION_CHANCE)
@@ -1496,7 +1496,8 @@ void item_black_box_think(userEntity_t * self)
 			pEntity = com->SpawnDynamicEntity( self, "item_invincibility", FALSE );
 			break;
 		}
-		pEntity->s.origin = vTemp;
+		if ( pEntity )
+			pEntity->s.origin = vTemp;
 	}	
 
 	com->untrackEntity(self,NULL,MULTICAST_ALL);

@@ -283,7 +283,7 @@ static void AI_AimLeading( userEntity_t *self, ai_weapon_t *weapon )
 
 	aim_data.dir = endPoint - aim_data.org;
 	
-	if ( pEnemy && W_IsTargetCrouching(pEnemy)||(self->enemy->deadflag != DEAD_PUNK && self->enemy->deadflag != DEAD_NO))
+	if ( pEnemy && ( W_IsTargetCrouching(pEnemy) || ( pEnemy->deadflag != DEAD_PUNK && pEnemy->deadflag != DEAD_NO ) ) )
     {
 		aim_data.dir.z -= (pEnemy->absmax.z - pEnemy->absmin.z);//*0.50f;
 	}
@@ -291,7 +291,7 @@ static void AI_AimLeading( userEntity_t *self, ai_weapon_t *weapon )
 
 	aim_data.end = aim_data.org + (aim_data.dir * weapon->distance);
 
-	if(self->enemy->deadflag != DEAD_PUNK && self->enemy->deadflag != DEAD_NO && (self->enemy->deadflag == DEAD_DEAD || self->enemy->deadflag == DEAD_DYING))
+	if(pEnemy && pEnemy->deadflag != DEAD_PUNK && pEnemy->deadflag != DEAD_NO && (self->enemy->deadflag == DEAD_DEAD || self->enemy->deadflag == DEAD_DYING))
 	{
 		if(self->owner)
 			com->Damage( pEnemy, self->owner, self->owner, aim_data.end , aim_data.dir, 15.0f, DAMAGE_INERTIAL );

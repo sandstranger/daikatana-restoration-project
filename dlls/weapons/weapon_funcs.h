@@ -187,6 +187,7 @@ void weapon_kick(userEntity_t *player, CVector kick_angles, float kick_velocity,
 
 void weapprev_Command(userEntity_t *self);
 void weapnext_Command(userEntity_t *self);
+void ManualNextWeapon(userEntity_t *self, int dir);
 void weap_Command    (userEntity_t *self);
 
 // bouncing shell

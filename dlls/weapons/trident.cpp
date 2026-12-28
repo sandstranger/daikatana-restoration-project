@@ -489,7 +489,10 @@ void tipTouch(userEntity_t *self, userEntity_t *other,cplane_t *plane, csurface_
 			self->touch = NULL;
 		}
 		else
-			self->remove(self);
+		{
+			// (removed at the end, by tipDie: all of the rest needs it)
+			self->touch = NULL;
+		}
 
 //        return;
     }

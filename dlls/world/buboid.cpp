@@ -129,7 +129,7 @@ void BUBOID_GetOutOfCoffin( userEntity_t *self )
 {
 	playerHook_t *hook = AI_GetPlayerHook( self );
 
-	if ( hook->cur_sequence && strstr( hook->cur_sequence->animation_name, "special" ) && 
+	if ( hook->cur_sequence && strstr( AI_SequenceName(hook), "special" ) && 
 		 self->s.frameInfo.frameState & FRSTATE_LAST )
 	{
 		self->s.frameInfo.frameState -= FRSTATE_LAST;
@@ -550,7 +550,7 @@ void buboid_start_pain( userEntity_t *self, userEntity_t *attacker, float kick, 
 	GOALTYPE goaltype = GOALSTACK_GetCurrentGoalType( AI_GetCurrentGoalStack( hook ) );
 
 	// NSS[2/6/00]:Make sure we get rid of the cloud... this means we were hit while coming up from the ground.
-	if(hook->type == TYPE_BUBOID  && SIDEKICK_HasTaskInQue(self,TASKTYPE_BUBOID_UNMELT) || SIDEKICK_HasTaskInQue(self,TASKTYPE_BUBOID_MELT))
+	if(hook && hook->type == TYPE_BUBOID  && SIDEKICK_HasTaskInQue(self,TASKTYPE_BUBOID_UNMELT) || SIDEKICK_HasTaskInQue(self,TASKTYPE_BUBOID_MELT))
 	{
 		RELIABLE_UNTRACK(self);
 		return;

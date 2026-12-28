@@ -403,7 +403,7 @@ void ballistaTouch(userEntity_t *self, userEntity_t *other,cplane_t *plane, csur
 		}
 		else
 		{
-			removeBallista(self,true,plane->normal);
+			removeBallista(self,true,plane ? plane->normal : zero_vector);
 		}
 	}
 }

@@ -355,6 +355,8 @@ userInventory_t	*P_InventoryCreateItem (invenList_t *list, char *name, invenUse_
 	
 	//	strdup the name so we don't have to worry about what type of string
 	//	pointer got passed
+	if (!name)
+		name = "";
 	data->name = (char *)gi.X_Malloc(strlen (name) + 1, tag);
 	strcpy (data->name, name);
 	
@@ -974,7 +976,7 @@ short P_ReadItem( void **buf, userEntity_t *self, int index)
 			strcpy(name,_name);
 		}
 		else
-			name = "";
+			name = (char *)calloc(1,1);	// (freed below)
 
 		use = (byte *)P_GetFuncForIndex(save->use);
 		command = (byte *)P_GetFuncForIndex(save->command);

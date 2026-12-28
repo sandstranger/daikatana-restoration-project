@@ -46,7 +46,7 @@ void SEAGULL_Think(userEntity_t *self)
 	AI_TaskThink( self);
  	
 	//Add a sin wave to its flight	
-	if(hook->acro_boost_time > 12.0f)
+	if(hook->acro_boost_time >= 12.0f || hook->acro_boost_time < 0.0f)
 	{	
 		hook->acro_boost_time = 0.0f;
 	}

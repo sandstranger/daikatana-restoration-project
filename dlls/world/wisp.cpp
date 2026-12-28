@@ -534,6 +534,7 @@ void WISP_Think( userEntity_t *self)
 	else
 	{
 		self->remove(self);
+		return;
 	}
 
 	self->nextthink = gstate->time + 0.1;

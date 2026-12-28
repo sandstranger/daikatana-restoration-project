@@ -1390,7 +1390,7 @@ static int ACTION_GetText( CFileInfo *pFileInfo )
             }
             else
 		    {
-			    if ( nTextLength > nMaxTextLength )
+			    if ( nTextLength >= (int)sizeof( szCurrentText ) - 1 )	// (room for the end of the string)
                 {
                     ACTION_SetLastError( ACTION_ERROR_EXCEEDED_QUOTE_LIMIT );
                     break;
