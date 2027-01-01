@@ -131,7 +131,7 @@ void THUNDERSKEET_Chase( userEntity_t *self )
 		return;
 	}
 
-	playerHook_t *pTargetHook = AI_GetPlayerHook( self->enemy );
+	playerHook_t *pTargetHook = AI_GetCreatureHook( self->enemy );
 	if ( bEnemyVisible && pTargetHook && !(pTargetHook->items & IT_WRAITHORB))
 	{
 		

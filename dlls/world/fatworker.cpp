@@ -92,7 +92,7 @@ void FATWORKER_StartHide( userEntity_t *self )
 
 //	int bFindAlternateSpot = TRUE;	// SCG[1/23/00]: not referenced
 	NODEHEADER_PTR pNodeHeader = NODE_GetNodeHeader( self );
-	if ( pNodeHeader )
+	if ( pNodeHeader && self->enemy )
 	{
 		MAPNODE_PTR pHideNode = NULL;
 		MAPNODE_PTR pHideNodes[MAX_CLOSEST_HIDENODES];

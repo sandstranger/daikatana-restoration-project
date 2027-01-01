@@ -773,7 +773,7 @@ void WriteClient (FILE *f, gclient_t *client)
 	gi.Con_Dprintf("Saving: client\n");
 
 	// all of the ints, floats, and vectors stay as they are
-	temp = *client;
+	memcpy((void *)&temp, client, sizeof(temp));	// (with the gaps between the fields: the block is written whole)
 
 	// change the pointers to lengths or indexes
 	for (field=clientfields ; field->name ; field++)
@@ -977,7 +977,7 @@ void WriteEdict (FILE *f, edict_t *ent)
 	edict_t		temp;
 
 	// all of the ints, floats, and vectors stay as they are
-	temp = *ent;
+	memcpy((void *)&temp, ent, sizeof(temp));
 
 	// change the pointers to lengths or indexes
 	for (field=fields ; field->name ; field++)
@@ -1020,7 +1020,7 @@ void WriteLevelLocals (FILE *f)
 	level_locals_t		temp;
 
 	// all of the ints, floats, and vectors stay as they are
-	temp = level;
+	memcpy((void *)&temp, &level, sizeof(temp));
 
 	// change the pointers to lengths or indexes
 	for (field=levelfields ; field->name ; field++)

@@ -183,10 +183,10 @@ public:
 	void SetType( int nType )			{ nScriptType = nType; }
 
 	char *GetName()						{ return szName; }
-	void SetName( char *szString )		{ strcpy( szName, szString ); }
+	void SetName( char *szString )		{ strncpy( szName, szString, sizeof( szName ) - 1 ); }	// (zeroed by the constructor)
 
 	char *GetUniqueID()					{ return szUniqueID; }
-	void SetUniqueID( char *szString )	{ strcpy( szUniqueID, szString ); }
+	void SetUniqueID( char *szString )	{ strncpy( szUniqueID, szString, sizeof( szUniqueID ) - 1 ); }
 
 	void AddAction( CAction *pNewAction );
 	CPtrList *GetActionList()			{ return &actionList; }

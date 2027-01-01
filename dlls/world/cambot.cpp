@@ -255,7 +255,7 @@ __inline static int CAMBOT_IsVisible( userEntity_t *self, userEntity_t *targ )
 	
 	// NSS[2/17/00]:If the enemy has wraith orb and we have not seen him then let's
 	//early out.
-	playerHook_t *phook = AI_GetPlayerHook( targ );
+	playerHook_t *phook = AI_GetCreatureHook( targ );
 	playerHook_t *hook	= AI_GetPlayerHook( self );
 
 	if(phook && hook)

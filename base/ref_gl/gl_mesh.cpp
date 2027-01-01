@@ -3616,6 +3616,7 @@ void R_DrawAliasIcon(entity_t* ent)
 
 	//	nStateFlags &= ~( GLSTATE_CULL_FACE_FRONT | GLSTATE_BLEND );
 
+	currententity = ent;	// (its frame is lit: the last entity's was taken, past the end of this model)
 	currentmodel = (model_t*)ent->model;
 
 	s_pmdl = (dmdl_t*)currentmodel->extradata;

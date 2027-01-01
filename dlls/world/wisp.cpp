@@ -175,12 +175,15 @@ void WISP_Monitor( userEntity_t *self)
 					//Get Wyndrax's hook
 					if(AI_IsAlive(self->enemy))
 					{
-						playerHook_t *hook = AI_GetPlayerHook( self->enemy );
+						playerHook_t *hook = AI_GetCreatureHook( self->enemy );
 						char Buffer[32];
 //						sprintf(Buffer,"e3/m_wwispsuck%c.wav",'a'+(rnd()*3));
 						Com_sprintf(Buffer,sizeof(Buffer),"e3/m_wwispsuck%c.wav",'a'+(int)(rnd()*3));
 						gstate->StartEntitySound( self, CHAN_AUTO, gstate->SoundIndex("e3/m_wyndraxsightb.wav"), 0.70f, 400.0f, 800.0f );
-						hook->acro_boost ++;
+						if ( hook )
+						{
+							hook->acro_boost ++;
+						}
 					}
 					else
 					{

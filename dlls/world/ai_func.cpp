@@ -1616,7 +1616,7 @@ void AI_RestartCurrentGoal( userEntity_t *self )
 void AI_EnemyAlert( userEntity_t *self, userEntity_t *pEnemy )
 {
 	_ASSERTE( self );
-	playerHook_t *hook = AI_GetPlayerHook( pEnemy);
+	playerHook_t *hook = AI_GetCreatureHook( pEnemy );	// (an enemy can be a missile or a door: another, smaller hook)
 	// SCG[10/29/99]: make sure we only do this for clients, monsters, and bots...
 	if( !( pEnemy->flags & ( FL_CLIENT | FL_MONSTER | FL_BOT )) )
 	{
@@ -1710,7 +1710,7 @@ void AI_EnemyAlertNearbyMonsters( userEntity_t *self, userEntity_t *pEnemy )
 //	playerHook_t *hook = AI_GetPlayerHook( self );// SCG[1/23/00]: not used
 
 	
-	playerHook_t *phook = AI_GetPlayerHook( pEnemy);
+	playerHook_t *phook = AI_GetCreatureHook( pEnemy );
 	//NSS[11/18/99]:If player has Wraith Orb don't alert other monsters
 	if(phook)
 	{
@@ -2104,9 +2104,10 @@ int AI_IsCompletelyVisible( userEntity_t *self, userEntity_t *targ, float fWidth
 	//NSS[11/7/99]:
 	//First check to see if what we are targeting has a hook
 	//Then if so check to see if they have the Wraith Orb value set.
+	// (only a creature's hook has the items: a missile or a door can be the target)
 	if(pTargetHook)
 	{
-		if ( pTargetHook->items & IT_WRAITHORB )
+		if ( AI_GetCreatureHook( targ ) && ( pTargetHook->items & IT_WRAITHORB ) )
 		{
 			return NOT_VISIBLE;
 		}
@@ -3039,7 +3040,7 @@ int AI_FindPathAroundEntity( userEntity_t *self, userEntity_t *obstacleEnt, CVec
 		//tr = gstate->TraceLine_q2( self->s.origin, nextPos, self, MASK_MONSTERSOLID );
 		if(tr.fraction >= 1.0f || strstr(tr.ent->className,"deco") || strstr(tr.ent->className,"button"))
 		{
-			AIDATA aiData;
+			AIDATA aiData = {};
 			aiData.destPoint = nextPos;
 			aiData.pEntity = obstacleEnt;
 			AI_AddNewTaskAtFront( self, TASKTYPE_GOINGAROUNDENTITY, &aiData );
@@ -3078,7 +3079,7 @@ int AI_FindPathAroundEntity( userEntity_t *self, userEntity_t *obstacleEnt, CVec
 	}
 	else
 	{
-		AIDATA aiData;
+		AIDATA aiData = {};
         aiData.destPoint = pos;
         aiData.pEntity = obstacleEnt;
         AI_AddNewTaskAtFront( self, TASKTYPE_GOINGAROUNDENTITY, &aiData );
@@ -13990,6 +13991,12 @@ void AI_StartPlayAnimation( userEntity_t *self )
     frameData_t *pSequence = pAIData->pAnimSequence;
     _ASSERTE( pSequence );
 
+	if ( !pSequence )
+	{
+		AI_RemoveCurrentTask( self );
+		return;
+	}
+
 	// NSS[12/9/99]:FORCE the sequence
 	AI_ForceSequence(self,pSequence->animation_name,FRAME_ONCE);
     AI_Dprintf( "Starting TASKTYPE_PLAYANIMATION.\n" );
@@ -15341,7 +15348,7 @@ int AI_AddNewScriptActionGoal( userEntity_t *self, char *szScriptAction, int bUs
 			}
 		}
 
-		AIDATA aiData;
+		AIDATA aiData = {};
 		aiData.pString		= szScriptAction;
 		aiData.nValue		= pScriptAction->GetLoopCount();
 		GOAL_PTR pCurrentGoal = AI_AddNewGoal( pEntity, GOALTYPE_SCRIPTACTION, &aiData );
@@ -15420,7 +15427,7 @@ int AI_AddScriptActionGoal( userEntity_t *self, char *szScriptAction,
 		GOAL_PTR pCurrentGoal = GOALSTACK_GetCurrentGoal(pGoalStack);
 		if ( !pCurrentGoal || GOAL_GetType( pCurrentGoal ) != GOALTYPE_SCRIPTACTION )
 		{
-			AIDATA aiData;
+			AIDATA aiData = {};
 			aiData.pString = szScriptAction;
 			aiData.nValue = pScriptAction->GetLoopCount();
 			pCurrentGoal = AI_AddNewGoal( pEntity, GOALTYPE_SCRIPTACTION, &aiData );
@@ -17321,7 +17328,7 @@ __inline static void AI_ContinueAttack( userEntity_t *self )
 
 	    // make sure the current sequence is an attack sequence
 	    // attack animations are named, "ataka", "atakb", "atakc", etc
-	    if ( strlen( hook->cur_sequence->animation_name ) == 5 && 
+	    if ( strlen( AI_SequenceName(hook) ) == 5 && 
 		     strstr( AI_SequenceName(hook), "atak" )
 	       )
 	    {
@@ -17490,10 +17497,10 @@ void AI_JumpTowardPoint( userEntity_t *self )
 	TASK_PTR pCurrentTask = GOALSTACK_GetCurrentTask( pGoalStack );
     _ASSERTE( pCurrentTask );
 	AIDATA_PTR pAIData = TASK_GetData(pCurrentTask);
-	if(AI_IsEndAnimation(self))
+	if(AI_IsEndAnimation(self) && hook->cur_sequence)
 	{
 		char szAnimation[16];
-		Com_sprintf(szAnimation,sizeof(szAnimation),hook->cur_sequence->animation_name);
+		Com_sprintf(szAnimation,sizeof(szAnimation),"%s",AI_SequenceName(hook));
 		AI_ForceSequence(self, szAnimation);	
 	}
 
@@ -25146,7 +25153,7 @@ int AI_AddWhenUsedScriptGoal( userEntity_t *self, char *szScriptAction, int bUse
 
 		GOALSTACK_PTR pGoalStack = AI_GetCurrentGoalStack( hook );
 		_ASSERTE( pGoalStack );
-		AIDATA aiData;
+		AIDATA aiData = {};
 		aiData.pString = szScriptAction;
 		aiData.nValue = pScriptAction->GetLoopCount();
 		GOAL_PTR pCurrentGoal = AI_AddNewGoal( pEntity, GOALTYPE_WHENUSED_SCRIPTACTION, &aiData );
@@ -25703,7 +25710,7 @@ int AI_IsEnemyTargetingMe( userEntity_t *self, userEntity_t *pEnemy )
 	_ASSERTE( self && pEnemy );
 	if ( pEnemy->flags & FL_CLIENT )
 	{
-		playerHook_t *pEnemyHook = AI_GetPlayerHook( pEnemy );
+		playerHook_t *pEnemyHook = AI_GetCreatureHook( pEnemy );
 		if ( pEnemyHook->autoAim.ent == self )
 		{
 			return TRUE;	

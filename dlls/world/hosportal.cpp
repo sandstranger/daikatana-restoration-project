@@ -286,7 +286,7 @@ void hosportal_use( userEntity_t *self, userEntity_t *other, userEntity_t *activ
 	hosportal_header();
 
 	// SCG[10/29/99]: Get the player hook
-	playerHook_t	*pPlayerHook = ( playerHook_t * ) activator->userHook;
+	playerHook_t	*pPlayerHook = AI_GetCreatureHook( activator );
 
 	// SCG[10/29/99]: make sure it's valid
 	if( pPlayerHook == NULL )

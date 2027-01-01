@@ -99,6 +99,10 @@ void cryotech_spray(userEntity_t *self, attack_info *pAttackInfo, int nAttackInd
 void cryotech_bambb( userEntity_t *self )
 {
 	playerHook_t *hook = AI_GetPlayerHook( self );
+	if ( !hook || !hook->cur_sequence )
+	{
+		return;
+	}
 
 	// spray the cryo juice
 	for ( int i = 0; i < num_attacks; i++ )
@@ -119,6 +123,10 @@ void cryotech_bambb( userEntity_t *self )
 void cryotech_bambc( userEntity_t *self )
 {
 	playerHook_t *hook = AI_GetPlayerHook( self );
+	if ( !hook || !hook->cur_sequence )
+	{
+		return;
+	}
 
 	// spray the cryo juice
 	for ( int i = 0; i < nNumAttacks_bambc; i++ )

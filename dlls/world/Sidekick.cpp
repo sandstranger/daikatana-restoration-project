@@ -6549,7 +6549,7 @@ void SIDEKICK_Die(userEntity_t* self)
 	if (self->deadflag == DEAD_DYING)
 	{
 
-		if (!strstr(pCurrentSequence->animation_name, "die") ||
+		if (!strstr(AI_SequenceName(hook), "die") ||	// (no sequence yet after a respawn or a load)
 			(self->s.frameInfo.frameState & FRSTATE_LAST ||
 				self->s.frameInfo.frameState & FRSTATE_STOPPED))
 		{
@@ -7810,7 +7810,7 @@ void SIDEKICK_SelectAnimationWhileAttacking(userEntity_t* self)
 	if (self->velocity.Length() > 0.0f)
 	{
 		frameData_t* pCurrentSequence = hook->cur_sequence;
-		if (!strstr(pCurrentSequence->animation_name, "run"))
+		if (!strstr(AI_SequenceName(hook), "run"))
 		{
 			char szAnimation[16];
 			AI_SelectRunningAnimation(self, szAnimation);
@@ -13903,7 +13903,7 @@ void SIDEKICK_StopGoingFurther(userEntity_t* self)
 	playerHook_t* hook = AI_GetPlayerHook(self);
 
 	frameData_t* pCurrentSequence = hook->cur_sequence;
-	if (!strstr(pCurrentSequence->animation_name, "amb"))
+	if (!strstr(AI_SequenceName(hook), "amb"))
 	{
 		char szAnimation[16];
 		AI_SelectAmbientAnimation(self, szAnimation);
@@ -17217,7 +17217,7 @@ void SIDEKICK_StartEvade(userEntity_t* self)
 	if (!Trap)
 	{
 		frameData_t* pCurrentSequence = hook->cur_sequence;
-		if (!strstr(pCurrentSequence->animation_name, "run"))
+		if (!strstr(AI_SequenceName(hook), "run"))
 		{
 			char szAnimation[16];
 			AI_SelectRunningAnimation(self, szAnimation);
@@ -17422,7 +17422,7 @@ int SIDEKICK_DoStopGoingFurther(userEntity_t* self, CVector& position,
 	TASKTYPE nTaskType = TASKTYPE_NONE;
 	if (szSound && strlen(szSound) > 0 && szAnimation && strlen(szAnimation) > 0 && nOrder == 1)
 	{
-		AIDATA aiData;
+		AIDATA aiData = {};
 		frameData_t* pSequence = FRAMES_GetSequence(self, szAnimation);
 		if (pSequence)
 		{
@@ -17581,7 +17581,7 @@ int SIDEKICK_DoTeleportAndComeNear(userEntity_t* self, CVector& position,
 
 	if (szSound && strlen(szSound) > 0 && szAnimation && strlen(szAnimation) > 0 && nOrder == 1)
 	{
-		AIDATA aiData;
+		AIDATA aiData = {};
 		frameData_t* pSequence = FRAMES_GetSequence(self, szAnimation);
 		if (pSequence)
 		{

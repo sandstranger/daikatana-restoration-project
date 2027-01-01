@@ -653,7 +653,11 @@ void MEDUSA_Gaze(userEntity_t *self)
 int medusa_eye_contact( userEntity_t *self, userEntity_t *enemy )
 {
 	_ASSERTE( self && enemy );
-	playerHook_t *pEnemyHook = AI_GetPlayerHook( enemy );
+	playerHook_t *pEnemyHook = AI_GetCreatureHook( enemy );
+	if ( !pEnemyHook )
+	{
+		return FALSE;
+	}
 	CVector dir = self->s.origin - enemy->s.origin;
 	CVector angleTowardSelf, angleTowardEnemy;
 

@@ -574,7 +574,7 @@ static void CLIENT_Transition( userEntity_t *self )
 
 	if ( CLIENT_IsEndAnimation( ie ) )
 	{
-		if ( _stricmp( ihook->cur_sequence->animation_name, aTransitionSequences[ihook->nTransitionIndex].szFromSequence ) == 0 )
+		if ( _stricmp( AI_SequenceName( ihook ), aTransitionSequences[ihook->nTransitionIndex].szFromSequence ) == 0 )
 		{
 			// now, start the transition sequence
 
@@ -582,7 +582,7 @@ static void CLIENT_Transition( userEntity_t *self )
 			AI_StartSequence( ie, pSequence );
 		}
 		else
-		if ( _stricmp( ihook->cur_sequence->animation_name, aTransitionSequences[ihook->nTransitionIndex].szTransitionSequence ) == 0 )
+		if ( _stricmp( AI_SequenceName( ihook ), aTransitionSequences[ihook->nTransitionIndex].szTransitionSequence ) == 0 )
 		{
 			// now, start the end sequence
 
@@ -4277,7 +4277,7 @@ void Client_PlayDeathTaunt( userEntity_t *self )
 //	int				ntauntIndex;
 		if( pFilename != NULL )
 		{
-			playerHook_t *aHook = AI_GetPlayerHook( pAttacker );
+			playerHook_t *aHook = AI_GetCreatureHook( pAttacker );	// (written to below)
 			playerHook_t *tHook = AI_GetPlayerHook( self );
 
 			nSoundIndex = gstate->SoundIndex( pFilename );

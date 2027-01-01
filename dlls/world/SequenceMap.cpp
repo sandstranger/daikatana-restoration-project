@@ -132,8 +132,10 @@ void SEQUENCEMAP_Remove( int nModelIndex )
 {
 	int nKey;
 
-	mapModelToAnimations.LookupKey( nModelIndex, nKey );
-	mapModelToAnimations.RemoveKey( nKey );
+	if ( mapModelToAnimations.LookupKey( nModelIndex, nKey ) )
+	{
+		mapModelToAnimations.RemoveKey( nKey );
+	}
 }
 
 void SEQUENCEMAP_RemoveAll()

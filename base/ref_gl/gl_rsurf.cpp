@@ -3070,7 +3070,7 @@ void GL_BeginBuildingLightmaps (model_t *m)
 {
 	static lightstyle_t	lightstyles[MAX_LIGHTSTYLES];
 	int				i;
-	unsigned		dummy[128*128];
+	static const unsigned	dummy[BLOCK_WIDTH*BLOCK_HEIGHT] = { 0 };	// (black until its first light: what the stack held was drawn)
 
 	memset( gl_lms.allocated, 0, sizeof(gl_lms.allocated) );
 

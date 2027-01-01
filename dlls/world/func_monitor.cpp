@@ -258,7 +258,7 @@ void MONITOR_Think(userEntity_t *self)
 void monitor_use (userEntity_t *self, userEntity_t *other, userEntity_t *activator)
 {
 	monitorHook_t	*mhook	= (monitorHook_t *) self->userHook;
-	playerHook_t	*phook	= AI_GetPlayerHook( activator );
+	playerHook_t	*phook	= AI_GetCreatureHook( activator );
 
 	if( phook == NULL )
 	{

@@ -177,8 +177,8 @@ void R_FogPrecalc()
     {
 		pSurf = ( msurface_t * ) r_fogvolumes[r_current_fog_volume].hull.GetAt( surfNum );
 
-        // camera distance to test plane is stored in texturemins since it's not used for fogsurfaces
-        *(float*)pSurf->texturemins = (gvCamPos.DotProduct(pSurf->plane->normal)-pSurf->plane->dist);
+        // (not in texturemins, as it was: the light of models and lightmaps is looked up with those)
+        pSurf->fogCamDist = (gvCamPos.DotProduct(pSurf->plane->normal)-pSurf->plane->dist);
     }
 }
 
@@ -537,7 +537,7 @@ float R_FogTraceLine(CVector& vTargetP, bool fFogPlane)
             
             // is camera outside or on test surface?
             // camera distance to test plane is stored in texturemins since it's not used for fogsurfaces
-            dot = *(float *)pTestSurf->texturemins;
+            dot = pTestSurf->fogCamDist;
     
             if (pTestSurf->flags & SURF_PLANEBACK)
                 dot = -dot;
@@ -579,7 +579,7 @@ float R_FogTraceLine(CVector& vTargetP, bool fFogPlane)
         
         // if camera is on test plane register an intersection
         // camera distance to test plane is stored in texturemins since it's not used for fogsurfaces
-        if (fabs(*(float *)pTestSurf->texturemins)<epsilon)
+        if (fabs(pTestSurf->fogCamDist)<epsilon)
         {
             fIntersected = true;
             continue;

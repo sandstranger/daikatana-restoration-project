@@ -67,7 +67,7 @@ void SKINNYWORKER_StartPain(userEntity_t *self, userEntity_t *attacker, float ki
 		GOALTYPE nGoalType = GOAL_GetType( pCurrentGoal );
 		if ( nGoalType != GOALTYPE_RUNAWAY )
 		{
-			AIDATA aiData;
+			AIDATA aiData = {};
 			aiData.pEntity   = attacker;
 			aiData.destPoint = self->s.origin;
 			AI_AddNewGoal( self, GOALTYPE_RUNAWAY, &aiData );
@@ -139,6 +139,12 @@ void SKINNYWORKER_Hide( userEntity_t *self )
 	_ASSERTE( self );
 	NodeTraverse				NodeT = {};
 	playerHook_t *hook = AI_GetPlayerHook( self );
+	if(!self->enemy)
+	{
+		// the one it hides from is gone
+		AI_RemoveCurrentTask( self );
+		return;
+	}
 	if(hook)
 	{
 		if(hook->pNodeList)
@@ -466,7 +472,7 @@ void SKINNYWORKER_LookOut( userEntity_t *self )
 		}
 	}
 
-	float fDistance = VectorDistance( self->s.origin, self->enemy->s.origin );
+	float fDistance = self->enemy ? VectorDistance( self->s.origin, self->enemy->s.origin ) : 999999.0f;	// (nobody left to fear: far away)
 	if ( fDistance > hook->active_distance )
 	{
 		GOALSTACK_PTR pGoalStack = AI_GetCurrentGoalStack( hook );
@@ -543,7 +549,7 @@ void SKINNYWORKER_Cower( userEntity_t *self )
 	_ASSERTE( pAIData );
 
 	// watch out for enemy
-	float fDistance = VectorDistance( self->s.origin, self->enemy->s.origin );
+	float fDistance = self->enemy ? VectorDistance( self->s.origin, self->enemy->s.origin ) : 999999.0f;	// (nobody left to fear: far away)
 	if ((fDistance < 300.0f && AI_IsLineOfSight(self, self->enemy)) && self->delay < gstate->time)
 	{
 		AI_RestartCurrentGoal( self );

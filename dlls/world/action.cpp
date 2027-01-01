@@ -62,7 +62,7 @@
 
 // Logic[5/25/99]: strset is not ANSI, not portable
 #ifndef WIN32
-#define strset(a, x) memset(a, x, strlen(a))
+#define strset(a, x) memset(a, x, sizeof(a))	// (arrays only; by strlen it read and cleared past a new, unset one)
 #endif
 
 class CFileInfo
@@ -584,8 +584,9 @@ CScriptAction::CScriptAction( char *szNewName, int nType, int nValue )
 	nScriptType = nType;
 	nLoopCount = nValue;
 
-	strcpy( szName, szNewName );
+	strset( szName, 0 );
 	strset( szUniqueID, 0 );
+	strncpy( szName, szNewName, sizeof( szName ) - 1 );
 }
 
 // ----------------------------------------------------------------------------
@@ -1327,7 +1328,10 @@ static int ACTION_GetNextToken( CFileInfo *pFileInfo )
 		else
 		if ( !ACTION_IsWhiteSpace( ch ) && !ACTION_IsStartComment( pFileInfo, ch ) )
 		{
-			szCurrentToken[nTokenLength++] = ch;
+			if ( nTokenLength < (int)sizeof( szCurrentToken ) - 1 )
+			{
+				szCurrentToken[nTokenLength++] = ch;
+			}
 		}
 		else
 		{
@@ -1340,6 +1344,10 @@ static int ACTION_GetNextToken( CFileInfo *pFileInfo )
 		szCurrentToken[nTokenLength++] = '\0';
 		// push back the last char
 		SCRIPT_ungetc( ch, pFileInfo->GetFile() );
+	}
+	else
+	{
+		szCurrentToken[nTokenLength] = '\0';	// (the last token of a file kept the end of a longer one before it)
 	}
 
 	return nTokenLength;

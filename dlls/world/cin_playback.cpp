@@ -761,7 +761,7 @@ void QueueAnimation(const char *entity_name, const char *id, const char *animati
 		return;
 	}
 
-	AIDATA aiData;
+	AIDATA aiData = {};
     aiData.pAnimSequence = data;
 
     //make a new goal.
@@ -819,7 +819,7 @@ void QueueSetIdleAnimation(const char *entity_name, const char *id, const char *
 
 	frameData_t *data = FRAMES_GetSequence( ent, animation_name );
     //make the goal ai data.
-    AIDATA goal_data;
+    AIDATA goal_data = {};
     goal_data.pAnimSequence = data;
 
     //make a new goal.
@@ -835,7 +835,7 @@ void QueuePlaySound(const char *entity_name, const char *id, const char *sound_n
     if (ent == NULL) return;
 
     //make the goal ai data.
-    AIDATA goal_data;
+    AIDATA goal_data = {};
     goal_data.pString = (char*)sound_name;
     goal_data.fValue = sound_duration;
 

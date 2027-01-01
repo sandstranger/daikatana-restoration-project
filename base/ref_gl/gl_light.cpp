@@ -244,7 +244,7 @@ int RecursiveLightPoint (mnode_t *node, CVector start, CVector end, msurface_t *
 		{
 			continue;	// no lightmaps
 		}
-		if( pSurf->texinfo->flags == ( SURF_FOGPLANE | SURF_FULLBRIGHT ) )
+		if( pSurf->texinfo->flags & SURF_FOGPLANE )
 		{
 			continue;	// no lightmaps
 		}
@@ -505,7 +505,7 @@ static int RecursiveLightPointLocal(mnode_t *node, CVector start, CVector end,
 	{
 		if (pSurf->flags & (SURF_DRAWSKY | SURF_NODRAW))
 			continue;
-		if (pSurf->texinfo->flags == (SURF_FOGPLANE | SURF_FULLBRIGHT))
+		if (pSurf->texinfo->flags & SURF_FOGPLANE)
 			continue;
 
 		tex = pSurf->texinfo;
@@ -544,7 +544,13 @@ static int RecursiveLightPointLocal(mnode_t *node, CVector start, CVector end,
 		}
 
 		if (pPointSurf)
-			*pPointSurf = *pSurf;
+		{
+			// what the shadows need (zeroed by R_LightPointThreadSafe): the rest changes while the world is drawn
+			pPointSurf->plane = pSurf->plane;
+			pPointSurf->flags = pSurf->flags;
+			pPointSurf->polys = pSurf->polys;
+			pPointSurf->texinfo = pSurf->texinfo;
+		}
 
 		return 1;
 	}

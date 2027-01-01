@@ -1380,11 +1380,19 @@ extern void inventory_DrawIcons(void);
 extern void GL_Boost_Icons_Display(void);
 //void R_ProceduralFrame();
 
+// the threads that prepare models and particles read the view and the client's lists: done with them
+static void R_WorkersWait(void)
+{
+	R_ParticleWorkerWait();
+	R_RenderPrepWorkerWaitAll();
+}
+
 void R_RenderView(refdef_t* fd)
 {
 	if (r_norefresh->value)
 		return;
 
+	R_WorkersWait();
 	r_newrefdef = *fd;
 
 	if (!r_worldmodel && !(r_newrefdef.rdflags & RDF_NOWORLDMODEL))
@@ -1667,6 +1675,9 @@ void RenderFrame(refdef_t* fd)
 
 	R_SetLightLevel();
 	R_SetGL2D();
+
+	// the client writes its lights, entities and particles of the next frame after this
+	R_WorkersWait();
 }
 
 void R_InitSurfaceSprites();

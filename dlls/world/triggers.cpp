@@ -5108,7 +5108,7 @@ int Assign_Sidekick_Trigger_Teleport_Tasks(userEntity_t *self, userEntity_t *Sid
 			// NSS[2/23/00]:This case deals with playing both sound and animation
 			if ( szSound && strlen(szSound) > 0 && szAnimation && strlen(szAnimation) > 0 && !Animation_Completed)
 			{
-    			AIDATA aiData;
+    			AIDATA aiData = {};
 				frameData_t *pSequence = FRAMES_GetSequence( Sidekick, szAnimation );
 				if ( pSequence )
 				{

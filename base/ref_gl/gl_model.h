@@ -151,6 +151,8 @@ typedef struct msurface_s
 
 	short		nNumSurfSprites;	// SCG[5/10/99]: added to keep the number of surface sprites per surface to a minimum
 
+	float		fogCamDist;			// a fog volume's side: the camera's distance to its plane (R_FogPrecalc)
+
 } msurface_t; // SCG[5/10/99]: 108 bytes ( padds out to 128 )
 
 typedef struct mnode_s

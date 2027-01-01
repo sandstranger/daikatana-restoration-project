@@ -69,7 +69,11 @@ void entAnimate(userEntity_t *ent,short first,short last,unsigned short framefla
 void misc_healthtree_use(userEntity_t *self, userEntity_t *other, userEntity_t *activator)
 {
 	healthtreeHook_t *hook = (healthtreeHook_t *) self->userHook;
-	playerHook_t *ohook = AI_GetPlayerHook( activator );
+	playerHook_t *ohook = AI_GetCreatureHook( activator );
+	if ( !ohook )
+	{
+		return;
+	}
 
 
 	// not ignoring the last use?
@@ -299,7 +303,11 @@ void misc_drugbox_fade(userEntity_t *self)
 void misc_drugbox_use(userEntity_t *self, userEntity_t *other, userEntity_t *activator)
 {
 	healthtreeHook_t *hook = (healthtreeHook_t *) self->userHook;
-	playerHook_t *ohook = AI_GetPlayerHook( activator );
+	playerHook_t *ohook = AI_GetCreatureHook( activator );
+	if ( !ohook )
+	{
+		return;
+	}
 
 
 	// not ignoring the last use?
