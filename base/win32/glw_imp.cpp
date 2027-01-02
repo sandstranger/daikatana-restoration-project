@@ -186,13 +186,12 @@ static void RImp_SetGLAttributes(int msaa_samples)
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 #ifdef __ANDROID__
-    /* The renderer stays GL 2.1 fixed function: SDL's GL library is gl4es (the launcher's "OpenGL ES 2.0") or
-     * NG-GL4ES (OpenGL ES 3.x), each on an ES context of its own version, on the driver's EGL or ANGLE's. */
+    /* The renderer stays GL 2.1 fixed function: SDL's GL library is NG-GL4ES, always on an OpenGL ES 3.2 context,
+     * on the driver's EGL or ANGLE's. */
     {
-        const int useGLES2 = DK_Android_UseGLES2();
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, useGLES2 ? 2 : 3);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, useGLES2 ? 0 : 2);		
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
         // the renderer draws nothing with a stencil: no stencil to clear and to keep in the tiles
         SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
         SDL_GL_SetAttribute(SDL_GL_STEREO, 0);
@@ -517,8 +516,7 @@ static qboolean RImp_AndroidKeptWindow(void)
     __atomic_store_n(&g_androidPendingHeight, 0, __ATOMIC_RELAXED);
     SDL_AddEventWatch(RImp_AndroidResizeWatch, NULL);
 
-    ri.Con_Printf(PRINT_ALL, "...OpenGL ES context and window kept (%s)\n",
-        DK_Android_UseGLES2() ? "gl4es" : "NG-GL4ES");
+    ri.Con_Printf(PRINT_ALL, "...OpenGL ES context and window kept (NG-GL4ES)\n");
     return true;
 }
 #endif
@@ -662,8 +660,7 @@ qboolean RImp_Init(void* unused_hinstance, void* unused_wndproc)
             SDL_GL_MakeCurrent(glw_state.window, glw_state.context);
             // ANGLE keeps its compiled programs on disk (does nothing without ANGLE)
             angle_blobcache_install("daikatana");
-            ri.Con_Printf(PRINT_ALL, "...OpenGL ES %d.0 context for %s\n", DK_Android_UseGLES2() ? 2 : 3,
-                DK_Android_UseGLES2() ? "gl4es" : "NG-GL4ES");
+            ri.Con_Printf(PRINT_ALL, "...OpenGL ES 3.2 context for NG-GL4ES\n");
 #endif
             break;
         }
